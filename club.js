@@ -80,7 +80,6 @@ onAuthStateChanged(auth, async u => {
   $('tabs').classList.toggle('h', !sup);
   $('club-pick-box').classList.toggle('h', !sup);
   $('edit-club-btn').classList.toggle('h', !sup);
-  $('invite-box').querySelector('h2').textContent = claims.role === 'branch' ? 'הזמנת מנהל לסניף' : 'הזמנת מנהל למועדון';
   if (!sup) return openClub(claims.club);
   $('nc-form').innerHTML = clubForm('nc');
   await loadSuper();
@@ -223,6 +222,8 @@ async function openClub(id) {
   club = (await getDoc(doc(db, 'clubs', id))).data() || {};
   $('club-pick').value = id;
   $('club-name').textContent = club.name || id;
+  // Say which club an invite is for: the manager gets access to THIS club only.
+  $('invite-box').querySelector('h2').textContent = `${claims.role === 'branch' ? 'הזמנת מנהל לסניף' : 'הזמנת מנהל למועדון'} ${club.name || id}`;
   $('ec-wrap').classList.add('h');
   $('hub-link').href = $('hub-link').textContent = new URL(`tournaments.html?club=${encodeURIComponent(id)}`, location.href).href;
   applyBrand(club.brand);
