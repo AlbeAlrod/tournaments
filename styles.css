@@ -1187,3 +1187,5 @@ body:lang(he) { letter-spacing: 0; }
 
 /* Login modal: "forgot password" (club tournaments) */
 .link-btn { background: none; border: none; color: var(--primary-text, var(--primary)); font: inherit; font-size: 13px; cursor: pointer; padding: 6px 0 0; }
+
+.reg-how-list { margin: 6px 0 8px; padding-inline-start: 20px; line-height: 1.6; }

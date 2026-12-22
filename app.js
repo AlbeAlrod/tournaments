@@ -4,7 +4,7 @@ import {
   collection, addDoc, getDocs, updateDoc, deleteDoc, query, orderBy, FieldPath, runTransaction, deleteField, writeBatch
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 import { pickImage, attachDropZone } from "./uploader.js?v=73";
-import { t, initLang, setLang, getLang, applyStatic, fmtDate, tRound, tSlot } from './i18n.js?v=80';
+import { t, initLang, setLang, getLang, applyStatic, fmtDate, tRound, tSlot } from './i18n.js?v=81';
 // Same Firebase config as below, so common.js's initializeApp returns this app (no duplicate).
 import { onColor, applyBrandFonts } from './common.js?v=76';
 import { buildDE, deDeps, resolveDE } from './core/de.js?v=1';
@@ -1434,6 +1434,14 @@ function renderRegisterPage() {
     noteEl.className = 'reg-note md' + (has ? '' : ' h');
     noteEl.innerHTML = has ? mdNote(meta.regNote, t('reg.rulesSummary')) : '';
     if (open && has) noteEl.querySelector('details').open = true;
+  }
+  // Club tournament: how registration works (approval, then a limited time to pay).
+  const how = document.getElementById('reg-how');
+  if (how) {
+    how.classList.toggle('h', !secure);
+    if (secure) how.innerHTML = `<strong>${t('reg.howTitle')}</strong><ol class="reg-how-list">
+      <li>${t('reg.how1')}</li><li>${t('reg.how2', { h: Number(meta.payDeadlineHours) || 24 })}</li><li>${t('reg.how3')}</li></ol>
+      <div class="d-muted">${t('reg.privacy')}</div>`;
   }
   if (secure) document.getElementById('reg-pay-wrap')?.classList.add('h'); else renderPayLink('reg-pay-wrap');
   renderRegErrors();
