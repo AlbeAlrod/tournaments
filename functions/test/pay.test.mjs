@@ -94,3 +94,14 @@ test('a club without the card step registers as before (no card page)', async ()
     meta: { name: 'T', regOpen: true, phase: 'registration', price: '200' }, categories: [{ id: 'c1', name: 'A' }] });
   assert.equal((await call('registerPair', { ...pair, tId: 'plain1' })).payUrl, undefined);
 });
+
+test('a pair uploads a payment screenshot; only its own phone can, and only a small JPEG', async () => {
+  const { id } = await call('registerPair', { ...pair, tId: 'plain1', phone: '0541116666' });
+  const image = 'data:image/jpeg;base64,' + Buffer.from('jpeg').toString('base64');
+  assert.equal(await code(call('uploadReceipt', { tId: 'plain1', regId: id, phone: '0549999999', image })), 'functions/permission-denied');
+  assert.equal(await code(call('uploadReceipt', { tId: 'plain1', regId: id, phone: '0541116666', image: 'data:image/svg+xml;base64,AA==' })), 'functions/invalid-argument');
+  assert.deepEqual(await call('uploadReceipt', { tId: 'plain1', regId: id, phone: '054-111-6666', image }), { ok: true });
+  const reg = adb.doc(`tournaments/plain1/registrations/${id}`);
+  assert.ok((await reg.get()).data().receiptAt);
+  assert.equal((await reg.collection('private').doc('receipt').get()).data().image, image);
+});

@@ -201,6 +201,24 @@ export const hypPayLink = onCall({ secrets: [HYP] }, async req => {
   return { payUrl: await hypPage(t, tId, regId, { p1: reg.p1, p2: reg.p2, phone, email }) };
 });
 
+// A pair sends a screenshot of its payment; the manager checks it and marks the pair paid.
+export const uploadReceipt = onCall(async req => {
+  const { tId, regId, image } = req.data || {};
+  const phone = normPhone(req.data?.phone);
+  if (!phone || !str(regId, 100)) fail('invalid-argument', 'input');
+  if (typeof image !== 'string' || image.length > 900000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image)) fail('invalid-argument', 'image');
+  await rateLimit(`receipt:${req.rawRequest.ip}`, 20, 3600);
+  await secureTournament(tId);
+  const mine = (await db.doc(`tournaments/${tId}/private/phones`).get()).data()?.[phone] || [];
+  if (!mine.some(r => r.id === regId)) fail('permission-denied', 'not-yours');
+  const ref = db.doc(`tournaments/${tId}/registrations/${regId}`);
+  const reg = (await ref.get()).data();
+  if (!reg || reg.paid || !['pending', 'approved'].includes(reg.status)) fail('failed-precondition', 'no-pay-step');
+  await ref.collection('private').doc('receipt').set({ image, at: Date.now() });
+  await ref.update({ receiptAt: Date.now() });
+  return { ok: true };
+});
+
 export const checkRegistration = onCall(async req => {
   const { tId } = req.data || {};
   const phone = normPhone(req.data?.phone);
