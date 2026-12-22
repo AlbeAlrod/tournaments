@@ -109,6 +109,8 @@ function clubForm(p, c = {}) {
       <label class="mini" style="margin:0;font-weight:400">${b.logo ? 'החלפת לוגו' : 'העלאת לוגו'}
         <input class="h" id="${p}-logo" type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" onchange="pickLogo('${p}',this.files[0])"/></label></div></div>
     <div><label for="${p}-fonts">פונטים (Google Fonts)</label><input class="form-input" id="${p}-fonts" dir="ltr" placeholder="Poppins, Heebo" value="${esc((b.fonts || []).join(', '))}"/></div>
+    <label class="full" style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" id="${p}-card" ${c.cardHold ? 'checked' : ''}/>
+      סליקה במקס: הכרטיס נשמר בהרשמה ומחויב רק באישור</label>
   </div>`;
 }
 
@@ -137,7 +139,7 @@ async function pickLogo(p, file) {
 function readClubForm(p) {
   const secondary = $(p + '-secondary').value;
   return {
-    name: $(p + '-name').value.trim(), sport: $(p + '-sport').value,
+    name: $(p + '-name').value.trim(), sport: $(p + '-sport').value, cardHold: $(p + '-card').checked,
     brand: { primary: $(p + '-primary').value, secondary, logo: logoData[p] || '',
       fonts: $(p + '-fonts').value.split(',').map(f => f.trim()).filter(Boolean),
       neutralText: /^#[0-3][0-9a-f][0-3][0-9a-f][0-3][0-9a-f]$/i.test(secondary) }

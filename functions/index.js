@@ -5,6 +5,7 @@ import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { createHash, scryptSync, randomBytes, timingSafeEqual } from 'node:crypto';
+import { HYP, cardHoldFor, hypPage } from './pay.js';
 
 setGlobalOptions({ region: 'europe-west1', maxInstances: 10 });
 initializeApp();
@@ -150,7 +151,7 @@ export const removeTournamentManager = onCall(async req => {
   return { ok: true };
 });
 
-export const registerPair = onCall(async req => {
+export const registerPair = onCall({ secrets: [HYP] }, async req => {
   const { tId, category } = req.data || {};
   const p1 = str(req.data?.p1, 30), p2 = str(req.data?.p2, 30);
   const phone = normPhone(req.data?.phone);
@@ -180,7 +181,24 @@ export const registerPair = onCall(async req => {
     tx.set(idxRef, { [phone]: [...mine, { id: regRef.id, category }] }, { merge: true });
     return status;
   });
-  return { id: regRef.id, status };
+  // Club with card hold: the pair goes on to the card page (waitlisted pairs only once a seat frees up).
+  const payUrl = status !== 'waitlist' && await cardHoldFor(t) ? await hypPage(t, tId, regRef.id, { p1, p2, phone, email }) : '';
+  return { id: regRef.id, status, ...(payUrl && { payUrl }) };
+});
+
+// The card page again, for a pair that left it or got a seat from the waitlist.
+export const hypPayLink = onCall({ secrets: [HYP] }, async req => {
+  const { tId, regId } = req.data || {};
+  const phone = normPhone(req.data?.phone);
+  if (!phone || !str(regId, 100)) fail('invalid-argument', 'input');
+  await rateLimit(`paylink:${req.rawRequest.ip}`, 20, 3600);
+  const t = await secureTournament(tId);
+  const mine = (await db.doc(`tournaments/${tId}/private/phones`).get()).data()?.[phone] || [];
+  if (!mine.some(r => r.id === regId)) fail('permission-denied', 'not-yours');
+  const reg = (await db.doc(`tournaments/${tId}/registrations/${regId}`).get()).data();
+  if (!reg || reg.paid || !['pending', 'approved'].includes(reg.status) || !await cardHoldFor(t)) fail('failed-precondition', 'no-card-step');
+  const email = (await db.doc(`tournaments/${tId}/registrations/${regId}/private/contact`).get()).data()?.email || '';
+  return { payUrl: await hypPage(t, tId, regId, { p1: reg.p1, p2: reg.p2, phone, email }) };
 });
 
 export const checkRegistration = onCall(async req => {
@@ -252,3 +270,4 @@ export const listWaivers = onCall(async req => {
 });
 
 export * from './mail.js';
+export { hypReturn, captureOnApprove } from './pay.js';
