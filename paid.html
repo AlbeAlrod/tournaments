@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8"/>
+<script>if(location.hostname==='albealrod.github.io')location.replace('https://tournaments-33619.web.app'+location.pathname.replace(/^\/tournaments/,'')+location.search+location.hash)</script>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<meta name="robots" content="noindex"/>
+<title>תשלום</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #fafafa; color: #111;
+    font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif; }
+  .box { max-width: 360px; padding: 24px; text-align: center; }
+  .spin { width: 28px; height: 28px; margin: 0 auto 14px; border: 3px solid #ddd; border-top-color: #111; border-radius: 50%; animation: s 0.8s linear infinite; }
+  @keyframes s { to { transform: rotate(360deg); } }
+  a { color: inherit; }
+</style>
+</head>
+<body>
+<div class="box" role="status"><div class="spin" id="spin"></div><p id="msg">בודקים את התשלום…</p></div>
+<script type="module">
+// Hyp sends the player here (success and error page of the terminal) with the result in the
+// query string. The server checks it with Hyp, then the player goes back to the tournament.
+import { fbApp } from './common.js?v=76';
+import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-functions.js';
+const msg = document.getElementById('msg');
+try {
+  const { data } = await httpsCallable(getFunctions(fbApp, 'europe-west1'), 'hypReturn')({ query: location.search });
+  location.replace(`index.html?t=${encodeURIComponent(data.tId)}&card=${data.ok ? (data.paid ? 'paid' : 'ok') : 'fail'}`);
+} catch (e) {
+  document.getElementById('spin').remove();
+  msg.textContent = 'לא הצלחנו לאשר את התשלום. לא חויבתם. חזרו לדף הטורניר ונסו שוב, או פנו למארגנים.';
+  history.length > 1 && msg.insertAdjacentHTML('beforeend', '<br><br><a href="javascript:history.back()">חזרה</a>');
+}
+</script>
+</body>
+</html>

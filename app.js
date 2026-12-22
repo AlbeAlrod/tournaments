@@ -4,7 +4,7 @@ import {
   collection, addDoc, getDocs, updateDoc, deleteDoc, query, orderBy, FieldPath, runTransaction, deleteField, writeBatch
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 import { pickImage, attachDropZone } from "./uploader.js?v=73";
-import { t, initLang, setLang, getLang, applyStatic, fmtDate, tRound, tSlot } from './i18n.js?v=81';
+import { t, initLang, setLang, getLang, applyStatic, fmtDate, tRound, tSlot } from './i18n.js?v=83';
 // Same Firebase config as below, so common.js's initializeApp returns this app (no duplicate).
 import { onColor, applyBrandFonts } from './common.js?v=76';
 import { buildDE, deDeps, resolveDE } from './core/de.js?v=1';
@@ -24,7 +24,7 @@ const db    = getFirestore(fbApp);
 
 // Secure tournaments (data.secure === true): Firebase Auth + Cloud Functions, loaded on demand
 // so legacy tournaments do not pay for them. See SECURITY.md.
-let secure = false, tAccess = {};
+let secure = false, tAccess = {}, cardHold = false;   // cardHold: the club saves the card at registration, charges on approval (Max/Hyp)
 const authMod = () => import('https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js');
 async function callFn(name, data) {
   const { getFunctions, httpsCallable } = await import('https://www.gstatic.com/firebasejs/10.12.5/firebase-functions.js');
@@ -254,6 +254,8 @@ async function loadTournament() {
     const data = snap.data();
     if (data.meta) meta = { ...meta, ...data.meta };
     secure = data.secure === true;
+    if (secure && data.clubId && data.clubId !== tAccess.club)
+      getDoc(doc(db, 'clubs', data.clubId)).then(c => { cardHold = c.data()?.cardHold === true && priceNum() > 0; renderRegisterPage(); }, () => {});
     tAccess = { club: data.clubId, branch: data.branchId };
     // Loading screen stays neutral white (styled in styles.css #view-loading)
     // Expiry check — show expired page and stop loading
@@ -775,6 +777,48 @@ function setMyRegs(ids) {
   try { localStorage.setItem(MYREGS_KEY(), JSON.stringify(ids)); localStorage.removeItem(MYREG_KEY()); } catch(_) {}
 }
 let lastReceipt = null;   // {p1,p2,catId,regId} — receipt card shown instead of the form
+const priceNum = () => parseFloat(String(meta.price ?? '').replace(/[^\d.]/g, '')) || 0;
+// The phone a pair registered with, so "enter card" can be offered again from this browser.
+const PHONE_KEY = id => `luz.regPhone.${tId}.${id}`;
+async function enterCard(regId) {
+  let phone = '';
+  try { phone = localStorage.getItem(PHONE_KEY(regId)) || ''; } catch(_) {}
+  if (!phone) phone = prompt(t('reg.cardPhone')) || '';
+  if (!phone) return;
+  try { location.href = (await callFn('hypPayLink', { tId, regId, phone })).payUrl; }
+  catch(e) { toast(t('reg.cardFailed')); }
+}
+
+// Screenshot of the payment → small JPEG (it is kept in a Firestore doc, max ~1MB).
+async function uploadReceipt(regId, inp) {
+  const file = inp.files?.[0];
+  inp.value = '';
+  if (!file) return;
+  let phone = '';
+  try { phone = localStorage.getItem(PHONE_KEY(regId)) || ''; } catch(_) {}
+  if (!phone) phone = prompt(t('reg.cardPhone')) || '';
+  if (!phone) return;
+  toast(t('reg.sending'));
+  try {
+    const img = await createImageBitmap(file);
+    const k = Math.min(1, 1200 / Math.max(img.width, img.height));
+    const c = Object.assign(document.createElement('canvas'), { width: Math.round(img.width * k), height: Math.round(img.height * k) });
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    let image, q = 0.8;
+    do { image = c.toDataURL('image/jpeg', q); q -= 0.15; } while (image.length > 850000 && q > 0.2);
+    await callFn('uploadReceipt', { tId, regId, phone, image });
+    try { localStorage.setItem(PHONE_KEY(regId), phone); } catch(_) {}
+    toast(t('reg.receiptOk'));
+  } catch(e) { toast(t(e?.message === 'not-yours' ? 'reg.receiptPhone' : 'reg.receiptFailed')); }
+}
+async function showReceipt(regId) {
+  try {
+    const d = (await getDoc(doc(REGS_REF, regId, 'private', 'receipt'))).data();
+    if (!d?.image) return toast(t('admin.noReceipt'));
+    const blob = await (await fetch(d.image)).blob();
+    window.open(URL.createObjectURL(blob), '_blank', 'noopener');
+  } catch(e) { toast(t('admin.noReceipt')); }
+}
 
 // ── Waiver (meta.waiver = waiver id, e.g. 'volleylab') ─────────────────────
 // Every player signs for himself: player 1 inside the registration form, player 2
@@ -857,6 +901,11 @@ function mountRegWaiver() {
   wn?.addEventListener('input', () => { wn.dataset.edited = '1'; });
 }
 
+(() => {
+  const c = new URLSearchParams(location.search).get('card');
+  if (c) setTimeout(() => toast(t(c === 'paid' ? 'reg.cardPaid' : c === 'ok' ? 'reg.cardOk' : 'reg.cardFailed')), 600);
+})();
+
 function renderMyReg() {
   const el = document.getElementById('reg-mine');
   if (!el) return;
@@ -877,7 +926,13 @@ function renderMyReg() {
         <span class="status-badge badge-${escH(r.status)}">${escH(statusTxt(r.status))}</span>
         ${r.status !== 'rejected' && (!secure || r.status === 'approved') ? `<span class="paid-badge${r.paid ? '' : ' no'}">${t(r.paid ? 'reg.paidBadge' : 'reg.unpaidBadge')}</span>` : ''}
         ${r.status === 'waitlist' ? `<div class="d-muted">${t('reg.waitPos', { n: waitlistOf(r.category).indexOf(r) + 1 })}</div>` : ''}
-        ${secure && r.status === 'approved' && !r.paid && r.payDeadline ? `<div class="d-muted">${t('reg.payBy', { at: fmtDeadline(r.payDeadline) })}</div>` : ''}
+        ${secure && r.status === 'approved' && !r.paid && r.payDeadline && !cardHold ? `<div class="d-muted">${t('reg.payBy', { at: fmtDeadline(r.payDeadline) })}</div>` : ''}
+        ${cardHold && r.holdAt && !r.paid ? `<div class="d-muted">${t('reg.cardHeld')}</div>` : ''}
+        ${secure && !cardHold && r.status === 'approved' && !r.paid ? `${r.receiptAt ? `<div class="d-muted">${t('reg.receiptSent')}</div>` : ''}
+          <label class="reg-btn${r.receiptAt ? '' : ' approve'}">${t(r.receiptAt ? 'reg.receiptAgain' : 'reg.receiptUpload')}
+            <input type="file" accept="image/*" hidden onchange="uploadReceipt('${escH(r.id)}',this)"/></label>` : ''}
+        ${cardHold && !r.holdAt && !r.paid && ['pending', 'approved'].includes(r.status)
+          ? `<button type="button" class="reg-btn approve" onclick="enterCard('${escH(r.id)}')">${t('reg.enterCard')}</button>` : ''}
         ${missingSignHTML(r, true)}
       </div>
       ${r.status === 'pending' && !secure
@@ -888,7 +943,7 @@ function renderMyReg() {
   // The form and the receipt carry their own pay buttons.
   const formShown = document.getElementById('reg-form-wrap')?.style.display !== 'none';
   // Secure tournaments pay only here, once approved.
-  if ((secure || (!formShown && !lastReceipt)) && mine.some(r => !r.paid && (secure ? r.status === 'approved' : r.status !== 'rejected'))) renderPayLink('mine-pay-wrap');
+  if (!cardHold && (secure || (!formShown && !lastReceipt)) && mine.some(r => !r.paid && (secure ? r.status === 'approved' : r.status !== 'rejected'))) renderPayLink('mine-pay-wrap');
 }
 
 async function cancelMyRegistration(id) {
@@ -999,6 +1054,8 @@ async function submitRegistration() {
       await b.commit();
     }
     setMyRegs([...getMyRegs(), ref.id]);
+    try { localStorage.setItem(PHONE_KEY(ref.id), phone); } catch(_) {}
+    if (ref.payUrl) { toast(t('reg.toCard')); location.href = ref.payUrl; return; }
     if (registrations.some(r => r.id !== ref.id && r.category === catId && r.status !== 'rejected' && normPhone(r.phone) === phone)) toast(t('errors.dupPhoneWarn'));
     document.getElementById('frm-p1').value = '';
     document.getElementById('frm-p2').value = '';
@@ -1082,7 +1139,7 @@ const seatsTaken = catId => registrations.filter(r => r.status === 'approved' &&
 const catFull = catId => capOf(catId) > 0 && seatsTaken(catId) >= capOf(catId);
 const waitOrder = r => r.waitAt || (r.createdAt?.seconds ?? 9e12) * 1000;
 const waitlistOf = catId => registrations.filter(r => r.status === 'waitlist' && r.category === catId).sort((a, b) => waitOrder(a) - waitOrder(b));
-const overdue = r => secure && r.status === 'approved' && !r.paid && r.payDeadline && r.payDeadline < Date.now();
+const overdue = r => secure && r.status === 'approved' && !r.paid && !r.receiptAt && r.payDeadline && r.payDeadline < Date.now();
 function statusFields(status) {
   if (!secure) return { status };
   if (status === 'approved') return { status, approvedAt: Date.now(), payDeadline: Date.now() + (Number(meta.payDeadlineHours) || 24) * 3600e3 };
@@ -1241,6 +1298,9 @@ function renderRegistrations() {
         <div class="reg-phone">${phoneHtml}</div>
         ${secure && r.status === 'approved' && !r.paid && r.payDeadline ? `<div class="reg-meta${overdue(r) ? ' d-overdue' : ''}">${t('admin.payBy', { at: fmtDeadline(r.payDeadline) })}</div>` : ''}
         ${r.status === 'waitlist' ? `<div class="reg-meta">${t('reg.waitPos', { n: waitlistOf(r.category).indexOf(r) + 1 })}</div>` : ''}
+        ${r.receiptAt && !r.paid ? `<div class="reg-meta">${t('admin.receipt')} <button type="button" class="reg-btn" onclick="showReceipt('${escH(r.id)}')">${t('admin.viewReceipt')}</button></div>` : ''}
+        ${cardHold && !r.paid ? `<div class="reg-meta${r.payError ? ' d-overdue' : ''}">${
+          r.payError ? t('admin.cardError', { code: r.payError }) : t(r.holdAt ? 'admin.cardHeld' : 'admin.noCard')}</div>` : ''}
         ${missingSignHTML(r, false)}
       </div>
       <span class="status-badge badge-${escH(r.status)}">${escH(statusTxt(r.status))}</span>
@@ -1440,7 +1500,8 @@ function renderRegisterPage() {
   if (how) {
     how.classList.toggle('h', !secure);
     if (secure) how.innerHTML = `<strong>${t('reg.howTitle')}</strong><ol class="reg-how-list">
-      <li>${t('reg.how1')}</li><li>${t('reg.how2', { h: Number(meta.payDeadlineHours) || 24 })}</li><li>${t('reg.how3')}</li></ol>
+      ${cardHold ? `<li>${t('reg.howCard1')}</li><li>${t('reg.howCard2')}</li><li>${t('reg.howCard3')}</li>`
+        : `<li>${t('reg.how1')}</li><li>${t('reg.how2', { h: Number(meta.payDeadlineHours) || 24 })}</li><li>${t('reg.how3')}</li>`}</ol>
       <div class="d-muted">${t('reg.privacy')}</div>`;
   }
   if (secure) document.getElementById('reg-pay-wrap')?.classList.add('h'); else renderPayLink('reg-pay-wrap');
@@ -4749,7 +4810,7 @@ function renderAllInner() {
 // ============ EXPOSE GLOBALS ============
 Object.assign(window, {
   signWaiver, copySignLink, showWaivers, setWaiverPw,
-  adminClick, selectLoginRole, tryLogin, closeLogin, inviteTM, removeTM, resetLoginPw, setCatOrder, setKoSplit,
+  adminClick, selectLoginRole, tryLogin, closeLogin, inviteTM, removeTM, resetLoginPw, setCatOrder, setKoSplit, enterCard, uploadReceipt, showReceipt,
   openStartModal, closeStartModal, confirmStartTournament,
   goPage, setCat, setCourt,
   submitRegistration, cancelMyRegistration, registerAnother, setRegStatus, setRegPaid, setRegFilter,
