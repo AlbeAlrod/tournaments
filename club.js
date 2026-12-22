@@ -219,19 +219,25 @@ async function saveClub() {
 }
 
 // ── Club: branches, tournaments, managers ───────────────────
+// Only the latest openClub may draw: an earlier one still loading would mix two clubs on screen.
+let openSeq = 0;
 async function openClub(id) {
+  const seq = ++openSeq;
   clubId = id;
   if (claims.role === 'super') try { localStorage.setItem('club', id); } catch (_) {}
-  club = (await getDoc(doc(db, 'clubs', id))).data() || {};
+  const data = (await getDoc(doc(db, 'clubs', id))).data() || {};
+  if (seq !== openSeq) return;
+  club = data;
   $('club-pick').value = id;
   $('club-name').textContent = club.name || id;
-  $('invite-box').querySelector('h2').textContent = `${claims.role === 'branch' ? 'הזמנת מנהל לסניף' : 'הזמנת מנהל למועדון'}: ${club.name || id}`;
   // Say which club an invite is for: the manager gets access to THIS club only.
   $('invite-box').querySelector('h2').textContent = `${claims.role === 'branch' ? 'הזמנת מנהל לסניף' : 'הזמנת מנהל למועדון'} ${club.name || id}`;
   $('ec-wrap').classList.add('h');
   $('hub-link').href = $('hub-link').textContent = new URL(`tournaments.html?club=${encodeURIComponent(id)}`, location.href).href;
   applyBrand(club.brand);
-  branches = (await getDocs(collection(db, 'clubs', id, 'branches'))).docs.map(d => ({ id: d.id, ...d.data() }));
+  const bs = (await getDocs(collection(db, 'clubs', id, 'branches'))).docs.map(d => ({ id: d.id, ...d.data() }));
+  if (seq !== openSeq) return;
+  branches = bs;
   const mine = claims.role === 'branch' ? branches.filter(b => b.id === claims.branch) : branches;
   const opts = mine.map(b => `<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('');
   $('nt-branch').innerHTML = opts;
@@ -257,15 +263,18 @@ async function addBranch() {
 }
 
 async function loadTournaments() {
-  const filters = [where('clubId', '==', clubId), ...(claims.role === 'branch' ? [where('branchId', '==', claims.branch)] : [])];
+  const forClub = clubId;
+  const filters = [where('clubId', '==', forClub), ...(claims.role === 'branch' ? [where('branchId', '==', claims.branch)] : [])];
   const rows = (await getDocs(query(collection(db, 'tournaments'), ...filters))).docs
     .map(d => ({ id: d.id, ...d.data() }))
     .sort((a, b) => (b.meta?.eventDate || '').localeCompare(a.meta?.eventDate || ''));
+  if (forClub !== clubId) return;
   pastCats = [...new Set(rows.flatMap(t => (t.categories || []).map(c => c.name?.trim()).filter(Boolean)))];
   $('cat-suggest').innerHTML = pastCats.map(n => `<option value="${esc(n)}"></option>`).join('');
   renderQuickCats();
   const counts = await Promise.all(rows.map(t =>
     getCountFromServer(collection(db, 'tournaments', t.id, 'registrations')).then(c => c.data().count, () => '?')));
+  if (forClub !== clubId) return;
   const bName = id => branches.find(b => b.id === id)?.name || id;
   $('t-list').innerHTML = rows.length ? rows.map((t, i) => `<div class="card">
       <div><strong>${esc(t.meta?.name)}</strong>
