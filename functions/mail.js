@@ -8,7 +8,7 @@ import nodemailer from 'nodemailer';
 
 const SMTP_URL = defineSecret('SMTP_URL');
 const MAIL_FROM = defineString('MAIL_FROM', { default: 'auto' });
-const SITE_URL = defineString('SITE_URL', { default: 'https://albealrod.github.io/tournaments' });
+const SITE_URL = defineString('SITE_URL', { default: 'https://tournaments-33619.web.app' });
 const SUPER_EMAIL = defineString('SUPER_EMAIL', { default: 'none' });
 
 let transport;
