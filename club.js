@@ -32,7 +32,7 @@ const DEF_CAT_CFG = {
   pointsToWin: 21, sets: 1, pointsThirdSet: 15,
   koRules: Object.fromEntries(KO_STAGES.map(k => [k, { pts: 21, change: 7, dur: 25 }]))
 };
-const STATUS = { pending: 'ממתין לאישור', approved: 'מאושר', rejected: 'נדחה' };
+const STATUS = { pending: 'ממתין לאישור', approved: 'מאושר', rejected: 'נדחה', archived: 'הוסר' };
 const ROLE = { super: 'מנהל מערכת', owner: 'בעל מועדון', branch: 'מנהל סניף' };
 
 function toast(msg) {
@@ -171,10 +171,16 @@ async function loadPending() {
     : '<p class="muted">אין טורנירים שממתינים לאישור.</p>';
 }
 
+// Hidden from players and closed to registration; can be brought back (החזרה).
+async function removeTournament(id, name) {
+  if (!confirm(`להסיר את "${name}"? הוא ייעלם מדף השחקנים וההרשמה אליו תיסגר. אפשר להחזיר אותו אחר כך.`)) return;
+  await setApproval(id, 'archived');
+}
+
 async function setApproval(id, approval) {
   try {
     await updateDoc(doc(db, 'tournaments', id), { approval, reviewedAt: serverTimestamp() });
-    toast(approval === 'approved' ? 'הטורניר אושר ופורסם' : 'הטורניר נדחה');
+    toast({ approved: 'הטורניר פורסם', rejected: 'הטורניר נדחה', archived: 'הטורניר הוסר' }[approval]);
     await loadPending();
     if (clubId) await loadTournaments();
   } catch (e) { toast('הפעולה נכשלה'); }
@@ -263,6 +269,9 @@ async function loadTournaments() {
       <div class="btns">
         <a class="mini ok" href="${esc(tLink(t.id))}" target="_blank" rel="noopener">ניהול</a>
         <button class="mini" onclick="copyText('${esc(tLink(t.id))}')">העתקת קישור</button>
+        ${claims.role !== 'super' ? '' : t.approval === 'archived'
+          ? `<button class="mini" onclick="setApproval('${esc(t.id)}','approved')">החזרה</button>`
+          : `<button class="mini" onclick="removeTournament('${esc(t.id)}','${esc(t.meta?.name || '')}')">הסרה</button>`}
       </div></div>`).join('')
     : '<p class="muted">אין עדיין טורנירים.</p>';
 }
@@ -347,5 +356,5 @@ function copyText(text) {
   navigator.clipboard.writeText(text).then(() => toast('הועתק'), () => toast('ההעתקה נכשלה'));
 }
 
-Object.assign(window, { login, resetPw, logout, showTab, openClub, pickLogo, createClub, toggleEditClub, setApproval, saveClub,
+Object.assign(window, { login, resetPw, logout, showTab, openClub, pickLogo, createClub, toggleEditClub, setApproval, removeTournament, saveClub,
   addBranch, addCatRow, renderQuickCats, quickCat, createTournament, invite, copyText });
