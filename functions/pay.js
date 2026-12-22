@@ -48,7 +48,8 @@ export async function hypPage(t, tId, regId, { p1, p2, phone, email }) {
 }
 
 // The player comes back from Hyp (paid.html passes the query string as it arrived).
-export const hypReturn = onCall({ secrets: [HYP] }, async req => {
+// region here: index.js's setGlobalOptions runs after this module is loaded.
+export const hypReturn = onCall({ secrets: [HYP], region: 'europe-west1' }, async req => {
   const query = String(req.data?.query || '').replace(/^\?/, '').slice(0, 4000);
   const q = parse(query);
   const regId = String(q.Order || '');
