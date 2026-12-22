@@ -80,7 +80,6 @@ onAuthStateChanged(auth, async u => {
   $('tabs').classList.toggle('h', !sup);
   $('club-pick-box').classList.toggle('h', !sup);
   $('edit-club-btn').classList.toggle('h', !sup);
-  $('invite-box').querySelector('h2').textContent = claims.role === 'branch' ? 'הזמנת מנהל לסניף' : 'הזמנת מנהל למועדון';
   if (!sup) return openClub(claims.club);
   $('nc-form').innerHTML = clubForm('nc');
   await loadSuper();
@@ -150,7 +149,9 @@ async function loadSuper() {
   clubs = (await getDocs(collection(db, 'clubs'))).docs.map(d => ({ id: d.id, ...d.data() }));
   $('club-pick').innerHTML = clubs.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
   await loadPending();
-  const want = clubId || (clubs.some(c => c.id === brandParam) ? brandParam : clubs[0]?.id);
+  let last = ''; try { last = localStorage.getItem('club') || ''; } catch (_) {}
+  const has = id => clubs.some(c => c.id === id);
+  const want = [clubId, brandParam, last, 'mentor'].find(has) || clubs[0]?.id;
   if (want) await openClub(want);
   showTab(clubs.length ? 'club' : 'system');
 }
@@ -220,9 +221,13 @@ async function saveClub() {
 // ── Club: branches, tournaments, managers ───────────────────
 async function openClub(id) {
   clubId = id;
+  if (claims.role === 'super') try { localStorage.setItem('club', id); } catch (_) {}
   club = (await getDoc(doc(db, 'clubs', id))).data() || {};
   $('club-pick').value = id;
   $('club-name').textContent = club.name || id;
+  $('invite-box').querySelector('h2').textContent = `${claims.role === 'branch' ? 'הזמנת מנהל לסניף' : 'הזמנת מנהל למועדון'}: ${club.name || id}`;
+  // Say which club an invite is for: the manager gets access to THIS club only.
+  $('invite-box').querySelector('h2').textContent = `${claims.role === 'branch' ? 'הזמנת מנהל לסניף' : 'הזמנת מנהל למועדון'} ${club.name || id}`;
   $('ec-wrap').classList.add('h');
   $('hub-link').href = $('hub-link').textContent = new URL(`tournaments.html?club=${encodeURIComponent(id)}`, location.href).href;
   applyBrand(club.brand);
