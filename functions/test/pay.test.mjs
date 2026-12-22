@@ -1,5 +1,5 @@
 // Card saved at registration (Hyp J2 + token) and charged on approval, against a fake Hyp server.
-import { test, before, after } from 'node:test';
+import { test, before, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { initializeApp as adminApp, getApps } from 'firebase-admin/app';
@@ -28,6 +28,9 @@ const hyp = http.createServer((req, res) => {
     : 'CCode=999';
   res.end(out);
 });
+// Every call from the tests comes from one IP: start each test with fresh rate-limit counters.
+beforeEach(async () => { for (const d of (await adb.collection('rateLimits').get()).docs) await d.ref.delete(); });
+
 before(async () => {
   await new Promise(r => hyp.listen(5999, '127.0.0.1', r));
   await adb.doc('clubs/payclub').set({ name: 'P', cardHold: true });

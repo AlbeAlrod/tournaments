@@ -1,4 +1,4 @@
-import { test, before } from 'node:test';
+import { test, before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { initializeApp as adminApp } from 'firebase-admin/app';
 import { getAuth as adminAuth } from 'firebase-admin/auth';
@@ -33,6 +33,9 @@ const T = {
   categories: [{ id: 'c1', name: 'BC' }, { id: 'c2', name: 'DE' }],
 };
 const pair = { tId: 'sec', p1: 'דנה', p2: 'רון', phone: '050-123-4567', email: 'Dana@Mail.com', category: 'c1' };
+
+// Every call from the tests comes from one IP: start each test with fresh rate-limit counters.
+beforeEach(async () => { for (const d of (await adb.collection('rateLimits').get()).docs) await d.ref.delete(); });
 
 before(async () => {
   await adb.doc('tournaments/sec').set(T);
