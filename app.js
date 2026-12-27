@@ -26,6 +26,13 @@ const db    = getFirestore(fbApp);
 // so legacy tournaments do not pay for them. See SECURITY.md.
 let secure = false, tAccess = {}, cardHold = false;   // cardHold: the club saves the card at registration, charges on approval (Max/Hyp)
 const authMod = () => import('https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js');
+// One Auth instance, session persistence chosen at creation: setPersistence() at click time took ~10s in Safari.
+let authInst;
+const secAuth = async () => {
+  const m = await authMod();
+  if (!authInst) { try { authInst = m.initializeAuth(fbApp, { persistence: m.browserSessionPersistence }); } catch (_) { authInst = m.getAuth(fbApp); } }
+  return [m, authInst];
+};
 async function callFn(name, data) {
   const { getFunctions, httpsCallable } = await import('https://www.gstatic.com/firebasejs/10.12.5/firebase-functions.js');
   return (await httpsCallable(getFunctions(fbApp, 'europe-west1'), name)(data)).data;
@@ -528,7 +535,7 @@ function adminClick() {
   if (admin) {
     adminLevel = 0; admin = false; superAdmin = false;
     try { sessionStorage.removeItem(AUTH_KEY()); } catch(_) {}
-    if (secure) authMod().then(m => m.signOut(m.getAuth(fbApp)));
+    if (secure) secAuth().then(([m, a]) => m.signOut(a));
     refreshAdmin(); rerender(); return;
   }
   loginRole = 'admin';
@@ -604,8 +611,8 @@ function applySecureRole(role) {
 }
 
 async function watchSecureAuth() {
-  const { getAuth, onAuthStateChanged } = await authMod();
-  onAuthStateChanged(getAuth(fbApp), async u => {
+  const [m, auth] = await secAuth();
+  m.onAuthStateChanged(auth, async u => {
     if (u) applySecureRole(securePerm((await u.getIdTokenResult()).claims));
   });
 }
@@ -622,19 +629,21 @@ async function trySecureLogin() {
   const pw = document.getElementById('pw-inp').value;
   const email = document.getElementById('pw-email').value.trim();
   if (!pw || !email) return loginFailed('admin.emailPwWrong');
+  const btn = document.getElementById('pw-ok');
+  btn.disabled = true; btn.textContent = t('admin.loggingIn');
   try {
-    const { getAuth, signInWithEmailAndPassword, setPersistence, browserSessionPersistence } = await authMod();
-    const auth = getAuth(fbApp);
-    await setPersistence(auth, browserSessionPersistence);
-    await signInWithEmailAndPassword(auth, email, pw);
-    const role = securePerm((await auth.currentUser.getIdTokenResult(true)).claims);
+    const [m, auth] = await secAuth();
+    await m.signInWithEmailAndPassword(auth, email, pw);
+    // A fresh sign-in already carries the claims; refresh only if they're missing (e.g. just invited).
+    let role = securePerm((await auth.currentUser.getIdTokenResult()).claims);
+    if (!role) role = securePerm((await auth.currentUser.getIdTokenResult(true)).claims);
     if (!role) return loginFailed('admin.noAccess');
     closeLogin();
     applySecureRole(role);
     if (meta.phase === 'registration' && document.getElementById('page-register')?.classList.contains('on')) goPage('registrations');
   } catch(e) {
     loginFailed(e.code === 'auth/too-many-requests' ? 'admin.tooMany' : 'admin.emailPwWrong');
-  }
+  } finally { btn.disabled = false; btn.textContent = t('admin.loginBtn'); }
 }
 
 async function resetLoginPw() {
@@ -642,8 +651,8 @@ async function resetLoginPw() {
   const err = document.getElementById('pw-err');
   err.classList.remove('h');
   if (!email) { err.textContent = t('admin.resetNeedEmail'); return; }
-  const { getAuth, sendPasswordResetEmail } = await authMod();
-  await sendPasswordResetEmail(getAuth(fbApp), email).catch(() => {});
+  const [m, auth] = await secAuth();
+  await m.sendPasswordResetEmail(auth, email).catch(() => {});
   err.textContent = t('admin.resetSent');
 }
 
