@@ -2,7 +2,7 @@
 import { db, escH as esc, doc, getDoc, applyTheme, applyBrandFonts } from './common.js?v=76';
 import { collection, getDocs, query, where } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js';
 
-const clubId = new URLSearchParams(location.search).get('club') || '';
+let clubId = new URLSearchParams(location.search).get('club') || '';
 const $ = id => document.getElementById(id);
 const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' });
 const fmtDate = d => d ? new Date(d + 'T12:00:00').toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' }) : 'תאריך יפורסם';
@@ -53,6 +53,16 @@ Object.assign(window, {
 
 (async () => {
   try {
+    // No ?club=: one club → open it; several → let the visitor pick.
+    if (!clubId) {
+      const cs = (await getDocs(collection(db, 'clubs'))).docs;
+      if (cs.length !== 1) {
+        $('list').innerHTML = cs.map(c => `<p><a class="cta" href="?club=${encodeURIComponent(c.id)}">${esc(c.data().name || c.id)}</a></p>`).join('');
+        return;
+      }
+      clubId = cs[0].id;
+      history.replaceState(null, '', `?club=${encodeURIComponent(clubId)}`);
+    }
     const club = (await getDoc(doc(db, 'clubs', clubId))).data();
     if (!club) throw new Error('club');
     const b = club.brand || {};
@@ -70,6 +80,11 @@ Object.assign(window, {
     all = ts.docs.map(d => ({ id: d.id, ...d.data() }))
       .sort((x, y) => (x.meta?.eventDate || '9').localeCompare(y.meta?.eventDate || '9'));
     render();
+  } catch (e) {
+    $('list').innerHTML = '<p class="empty">לא הצלחנו לטעון את הטורנירים. נסו לרענן.</p>';
+    return;
+  }
+  try {
     // Free seats only where every category has a cap (otherwise "open" says it all).
     await Promise.all(all.filter(t => (t.meta?.eventDate || '9') >= today && t.meta?.regOpen
       && (t.categories || []).length && t.categories.every(c => Number(c.cfg?.maxPairs) > 0)).map(async t => {
@@ -77,7 +92,5 @@ Object.assign(window, {
       seatsLeft[t.id] = t.categories.reduce((n, c) => n + Math.max(0, c.cfg.maxPairs - regs.filter(r => r.category === c.id).length), 0);
     }));
     render();
-  } catch (e) {
-    $('list').innerHTML = '<p class="empty">לא הצלחנו לטעון את הטורנירים. נסו לרענן.</p>';
-  }
+  } catch (_) {}   // seat counts are a bonus; the list is already shown
 })();
