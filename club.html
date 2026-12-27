@@ -62,6 +62,10 @@ input[type=color].form-input { padding: 4px; height: 44px; }
 .cat-row .mini { justify-content: center; padding: 0; min-height: 44px; }
 #cat-quick { margin-top: 6px; }
 #cat-quick .chip { cursor: pointer; border: none; font: inherit; font-size: 13px; }
+#cat-quick .chip-txt, #cat-quick .chip-x { background: none; border: none; font: inherit; color: inherit; cursor: pointer; padding: 0; }
+#cat-quick .chip-x { margin-inline-start: 6px; opacity: .55; font-size: 15px; line-height: 1; }
+#cat-quick .chip-x:hover { opacity: 1; }
+.mini.danger { color: #b42318; border-color: #f3b4ae; }
 .logo-row { display: flex; align-items: center; gap: 10px; }
 .logo-prev { height: 44px; max-width: 120px; object-fit: contain; border: 1px solid var(--border); border-radius: 8px; padding: 4px; background: #fff; }
 .link-btn { background: none; border: none; color: var(--primary-text); font: inherit; font-size: 13px; cursor: pointer; padding: 8px 0 0; }
@@ -191,6 +195,6 @@ input[type=color].form-input { padding: 4px; height: 44px; }
 </div>
 
 <div class="toast h" id="toast" role="status"></div>
-<script type="module" src="club.js?v=10"></script>
+<script type="module" src="club.js?v=11"></script>
 </body>
 </html>
