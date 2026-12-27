@@ -7,7 +7,8 @@
     "node": "22"
   },
   "scripts": {
-    "test": "printf 'SMTP_URL=none\\nHYP=0010000001|testkey|testpass\\n' > .secret.local && printf 'SUPER_EMAIL=super@test.co\\nHYP_URL=http://127.0.0.1:5999/\\n' > .env.local && firebase emulators:exec --only firestore,auth,functions --project demo-luz \"node --test --test-force-exit --test-concurrency=1 test/*.test.mjs\""
+    "test": "printf 'SMTP_URL=none\\nHYP=0010000001|testkey|testpass\\n' > .secret.local && printf 'SUPER_EMAIL=super@test.co\\nHYP_URL=http://127.0.0.1:5999/\\n' > .env.local && firebase emulators:exec --only firestore,auth,functions --project demo-luz \"node --test --test-force-exit --test-concurrency=1 test/*.test.mjs\"",
+    "e2e": "printf 'SMTP_URL=none\\nHYP=0010000001|testkey|testpass\\n' > .secret.local && printf 'SUPER_EMAIL=super@test.co\\nHYP_URL=http://127.0.0.1:5999/\\nSITE_URL=http://localhost:5050\\n' > .env.local && firebase emulators:exec --only firestore,auth,functions --project tournaments-33619 \"node e2e/flow.mjs\""
   },
   "dependencies": {
     "firebase-admin": "^13.4.0",
@@ -17,6 +18,7 @@
   "devDependencies": {
     "@firebase/rules-unit-testing": "^4.0.1",
     "firebase": "^11.10.0",
-    "firebase-tools": "^14.11.0"
+    "firebase-tools": "^14.11.0",
+    "playwright": "^1.66.1"
   }
 }
