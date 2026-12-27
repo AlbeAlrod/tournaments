@@ -1102,14 +1102,20 @@ async function setRegStatus(id, status) {
       if (status === 'approved' && r && !waiverDone(r)) { toast('אפשר לאשר רק אחרי ששני השחקנים חתמו על כתב הוויתור.'); return; }
       if (status === 'approved' && r && r.status !== 'approved' && catFull(r.category)) { toast(t('admin.catFull')); return; }
       const fields = statusFields(status);
-      await updateDoc(doc(db, 'tournaments', tId, 'registrations', id), fields);
-      if (r) {
-        const wasApproved = r.status === 'approved';
-        Object.entries(fields).forEach(([k, v]) => { r[k] = k === 'payDeadline' && status !== 'approved' ? undefined : v; });
+      const before = r && { ...r };
+      const wasApproved = r?.status === 'approved';
+      if (r) Object.entries(fields).forEach(([k, v]) => { r[k] = k === 'payDeadline' && status !== 'approved' ? undefined : v; });
+      // Show it at once; the writes go on in the background.
+      (async () => {
+        await updateDoc(doc(db, 'tournaments', tId, 'registrations', id), fields);
         // Any approval → make sure the pair is in its category's build roster.
-        if (status === 'approved') await commitState(r.category, () => addRegToRoster(r));
-        if (wasApproved && status !== 'approved') await commitState(r.category, cs => withdrawPair(r.category, cs, regPairName(r)));
-      }
+        if (r && status === 'approved') await commitState(r.category, () => addRegToRoster(r));
+        if (r && wasApproved && status !== 'approved') await commitState(r.category, cs => withdrawPair(r.category, cs, regPairName(r)));
+      })().catch(() => {
+        if (r) Object.assign(r, before);
+        alert(t('errors.statusUpdate'));
+        renderRegistrations(); renderParticipants(); renderBuildPage();
+      });
     }
     renderRegistrations();
     renderParticipants();
@@ -1180,12 +1186,12 @@ async function softRemoveReg(catId, name) {
 
 async function setRegPaid(id, paid) {
   if (!admin) return;
-  try {
-    await updateDoc(doc(db, 'tournaments', tId, 'registrations', id), { paid });
-    const r = registrations.find(r => r.id === id);
-    if (r) r.paid = paid;
-    renderRegistrations();
-  } catch(e) { alert(t('errors.paidUpdate')); renderRegistrations(); }
+  // Show it at once; the write goes on in the background.
+  const r = registrations.find(r => r.id === id);
+  if (r) r.paid = paid;
+  renderRegistrations();
+  updateDoc(doc(db, 'tournaments', tId, 'registrations', id), { paid })
+    .catch(() => { if (r) r.paid = !paid; alert(t('errors.paidUpdate')); renderRegistrations(); });
 }
 
 function selectRegCat(btn) {
