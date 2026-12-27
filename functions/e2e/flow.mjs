@@ -81,7 +81,7 @@ async function flow(type) {
   await player.fill('#frm-p2', 'רון');
   await player.fill('#frm-phone', '0541112222');
   await player.fill('#frm-email', 'p@test.co');
-  if (await player.locator('#frm-cat-wrap .cat-pill').count()) await player.click('#frm-cat-wrap .cat-pill >> nth=0');
+  if (await player.locator('#frm-cat-wrap .cat-pill >> nth=0').isVisible()) await player.click('#frm-cat-wrap .cat-pill >> nth=0');
   await player.click('#frm-submit');
   await player.waitForSelector('#reg-receipt :text("ספאם")');
   const regId = (await until(async () => (await adb.collection(`tournaments/${tId}/registrations`).get()).docs[0], 'registration')).id;
