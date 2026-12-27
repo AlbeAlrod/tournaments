@@ -12,6 +12,15 @@ const fns = getFunctions(fbApp, 'europe-west1');
 const inviteManager = httpsCallable(fns, 'inviteManager');
 const deleteTournamentFn = httpsCallable(fns, 'deleteTournament');
 const $ = id => document.getElementById(id);
+// club.html?debug: show how long each loading step takes.
+const DEBUG = new URLSearchParams(location.search).has('debug');
+let t0 = performance.now();
+const mark = label => {
+  if (!DEBUG) return;
+  let box = $('dbg');
+  if (!box) { box = Object.assign(document.createElement('pre'), { id: 'dbg' }); box.style.cssText = 'position:fixed;bottom:8px;left:8px;z-index:9999;background:#000;color:#0f0;padding:8px;font:12px monospace;direction:ltr;text-align:left'; document.body.appendChild(box); }
+  box.textContent += `${((performance.now() - t0) / 1000).toFixed(2)}s  ${label}\n`;
+};
 let claims = {}, clubId = '', clubs = [], branches = [], brand = {}, club = {}, pastCats = [];
 const logoData = {};   // form prefix → uploaded logo (data URL)
 
@@ -58,9 +67,12 @@ async function login() {
   showErr('lg-err', '');
   const btn = $('lg-btn');
   btn.disabled = true; btn.textContent = 'נכנסים…';
+  t0 = performance.now(); mark('click');
   try {
     await setPersistence(auth, browserSessionPersistence);   // signed in until the browser closes
+    mark('persistence');
     await signInWithEmailAndPassword(auth, $('lg-email').value.trim(), $('lg-pw').value);
+    mark('signed in');
   }
   catch (e) { showErr('lg-err', e.code === 'auth/too-many-requests' ? 'יותר מדי ניסיונות. נסו שוב מאוחר יותר.' : 'מייל או סיסמה שגויים.'); }
   finally { btn.disabled = false; btn.textContent = 'כניסה'; }
@@ -74,8 +86,10 @@ async function resetPw() {
 const logout = () => signOut(auth);
 
 onAuthStateChanged(auth, async u => {
+  mark('auth state');
   claims = u ? (await u.getIdTokenResult()).claims : {};
   if (u && !claims.role) claims = (await u.getIdTokenResult(true)).claims;
+  mark('claims');
   const staff = !!ROLE[claims.role];
   $('screen-login').classList.toggle('h', staff);
   $('screen-app').classList.toggle('h', !staff);
@@ -153,6 +167,7 @@ function readClubForm(p) {
 // ── Super: approvals + clubs ─────────────────────────────────
 async function loadSuper() {
   clubs = (await getDocs(collection(db, 'clubs'))).docs.map(d => ({ id: d.id, ...d.data() }));
+  mark('clubs');
   $('club-pick').innerHTML = clubs.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
   loadPending().catch(() => {});
   let last = ''; try { last = localStorage.getItem('club') || ''; } catch (_) {}
@@ -233,6 +248,7 @@ async function openClub(id) {
   if (claims.role === 'super') try { localStorage.setItem('club', id); } catch (_) {}
   const [cs, bsnap] = await Promise.all([getDoc(doc(db, 'clubs', id)), getDocs(collection(db, 'clubs', id, 'branches'))]);
   const data = cs.data() || {};
+  mark('club + branches');
   if (seq !== openSeq) return;
   club = data;
   $('club-pick').value = id;
@@ -274,6 +290,7 @@ async function loadTournaments() {
     .map(d => ({ id: d.id, ...d.data() }))
     .sort((a, b) => (b.meta?.eventDate || '').localeCompare(a.meta?.eventDate || ''));
   if (forClub !== clubId) return;
+  mark('tournaments');
   const hidden = new Set(club.hiddenCats || []);
   pastCats = [...new Set(rows.flatMap(t => (t.categories || []).map(c => c.name?.trim()).filter(Boolean)))].filter(n => !hidden.has(n));
   $('cat-suggest').innerHTML = pastCats.map(n => `<option value="${esc(n)}"></option>`).join('');
