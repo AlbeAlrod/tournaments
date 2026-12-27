@@ -77,7 +77,7 @@ input[type=color].form-input { padding: 4px; height: 44px; }
     <div class="form-row"><input class="form-input" id="lg-email" type="email" dir="ltr" autocomplete="username" placeholder="מייל"/></div>
     <div class="form-row"><input class="form-input" id="lg-pw" type="password" dir="ltr" autocomplete="current-password" placeholder="סיסמה"
       onkeydown="if(event.key==='Enter')login()"/></div>
-    <button class="submit-btn" onclick="login()">כניסה</button>
+    <button class="submit-btn" id="lg-btn" onclick="login()">כניסה</button>
     <button class="link-btn" onclick="resetPw()">שכחתי סיסמה</button>
     <div id="lg-err" class="err h" role="alert"></div>
   </div>
@@ -191,6 +191,6 @@ input[type=color].form-input { padding: 4px; height: 44px; }
 </div>
 
 <div class="toast h" id="toast" role="status"></div>
-<script type="module" src="club.js?v=8"></script>
+<script type="module" src="club.js?v=9"></script>
 </body>
 </html>
