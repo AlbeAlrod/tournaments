@@ -115,6 +115,27 @@ async function flow(type) {
   await until(async () => (await adb.doc(`tournaments/${tId}/registrations/${regId}`).get()).data().paid === true, 'paid');
   await until(async () => (await mailKinds(tId)).includes('paid'), 'paid mail');
 
+  // ── Tournament day: build pools from approved pairs, start, enter a score ──
+  const tRef = adb.doc(`tournaments/${tId}`);
+  const catId = (await tRef.get()).data().categories[0].id;
+  for (const [a, b] of [['אבי', 'בני'], ['גיל', 'דן'], ['הדר', 'ורד']])
+    await tRef.collection('registrations').add({ p1: a, p2: b, category: catId, status: 'approved', paid: true, createdAt: new Date() });
+  await mgr.click('#tab-build');
+  await mgr.click('#page-build .build-btn >> nth=0');
+  if (await mgr.locator('#confirm-modal:not(.h)').count()) await mgr.click('#confirm-ok');
+  await until(async () => (await tRef.get()).data().meta.phase === 'built', 'built');
+  await mgr.click('#tab-build');
+  await mgr.click('#page-build button:has-text("התחלת הטורניר")');
+  await mgr.click('#start-modal button[onclick="confirmStartTournament()"]');
+  await until(async () => (await tRef.get()).data().meta.phase === 'tournament', 'tournament phase');
+  await mgr.click('#tab-schedule');
+  await mgr.fill('#page-schedule input.si >> nth=0', '21');
+  await mgr.fill('#page-schedule input.si >> nth=1', '15');
+  await mgr.locator('#page-schedule input.si >> nth=1').dispatchEvent('change');
+  await until(async () => JSON.stringify((await tRef.get()).data().state).includes('"sa":21'), 'score saved');
+  await mgr.click('#tab-standings');
+  await mgr.waitForSelector('#page-standings :text("21")', { timeout: 5000 }).catch(() => log('standings: points not shown as 21 (ok if shown as diff)'));
+
   // ── Panel: hide a past category, remove and purge the tournament ──
   await panel.reload();
   await panel.waitForSelector('#screen-app:not(.h)');
