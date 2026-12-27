@@ -6,7 +6,7 @@ import {
 import { pickImage, attachDropZone } from "./uploader.js?v=73";
 import { t, initLang, setLang, getLang, applyStatic, fmtDate, tRound, tSlot } from './i18n.js?v=83';
 // Same Firebase config as below, so common.js's initializeApp returns this app (no duplicate).
-import { onColor, applyBrandFonts } from './common.js?v=76';
+import { onColor, applyBrandFonts } from './common.js?v=77';
 import { buildDE, deDeps, resolveDE } from './core/de.js?v=1';
 import { waiverFor, waiverHTML, initWaiver, readWaiver, openSignDialog, closeSignDialog, openWaiverViewer } from './waiver.js?v=1';
 
