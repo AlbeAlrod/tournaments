@@ -113,8 +113,6 @@ function clubForm(p, c = {}) {
       <label class="mini" style="margin:0;font-weight:400">${b.logo ? 'החלפת לוגו' : 'העלאת לוגו'}
         <input class="h" id="${p}-logo" type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" onchange="pickLogo('${p}',this.files[0])"/></label></div></div>
     <div><label for="${p}-fonts">פונטים (Google Fonts)</label><input class="form-input" id="${p}-fonts" dir="ltr" placeholder="Poppins, Heebo" value="${esc((b.fonts || []).join(', '))}"/></div>
-    <label class="full" style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" id="${p}-card" ${c.cardHold ? 'checked' : ''}/>
-      סליקה במקס: הכרטיס נשמר בהרשמה ומחויב רק באישור</label>
   </div>`;
 }
 
@@ -143,7 +141,7 @@ async function pickLogo(p, file) {
 function readClubForm(p) {
   const secondary = $(p + '-secondary').value;
   return {
-    name: $(p + '-name').value.trim(), sport: $(p + '-sport').value, cardHold: $(p + '-card').checked,
+    name: $(p + '-name').value.trim(), sport: $(p + '-sport').value,
     brand: { primary: $(p + '-primary').value, secondary, logo: logoData[p] || '',
       fonts: $(p + '-fonts').value.split(',').map(f => f.trim()).filter(Boolean),
       neutralText: /^#[0-3][0-9a-f][0-3][0-9a-f][0-3][0-9a-f]$/i.test(secondary) }
@@ -277,22 +275,26 @@ async function loadTournaments() {
   pastCats = [...new Set(rows.flatMap(t => (t.categories || []).map(c => c.name?.trim()).filter(Boolean)))];
   $('cat-suggest').innerHTML = pastCats.map(n => `<option value="${esc(n)}"></option>`).join('');
   renderQuickCats();
-  const counts = await Promise.all(rows.map(t =>
-    getCountFromServer(collection(db, 'tournaments', t.id, 'registrations')).then(c => c.data().count, () => '?')));
-  if (forClub !== clubId) return;
   const bName = id => branches.find(b => b.id === id)?.name || id;
-  $('t-list').innerHTML = rows.length ? rows.map((t, i) => `<div class="card">
+  const card = t => `<div class="card">
       <div><strong>${esc(t.meta?.name)}</strong>
         <span class="badge ${esc(t.approval)}">${STATUS[t.approval] || ''}</span>
-        <div class="muted">${esc(bName(t.branchId))} · ${esc(t.meta?.eventDate || 'ללא תאריך')} · ${counts[i]} הרשמות</div></div>
+        <div class="muted">${esc(bName(t.branchId))} · ${esc(t.meta?.eventDate || 'ללא תאריך')} · <span data-count="${esc(t.id)}">…</span> הרשמות</div></div>
       <div class="btns">
         <a class="mini ok" href="${esc(tLink(t.id))}" target="_blank" rel="noopener">ניהול</a>
         <button class="mini" onclick="copyText('${esc(tLink(t.id))}')">העתקת קישור</button>
         ${claims.role !== 'super' ? '' : t.approval === 'archived'
           ? `<button class="mini" onclick="setApproval('${esc(t.id)}','approved')">החזרה</button>`
           : `<button class="mini" onclick="removeTournament('${esc(t.id)}','${esc(t.meta?.name || '')}')">הסרה</button>`}
-      </div></div>`).join('')
-    : '<p class="muted">אין עדיין טורנירים.</p>';
+      </div></div>`;
+  // Removed tournaments stay out of the way, folded at the bottom.
+  const live = rows.filter(t => t.approval !== 'archived'), gone = rows.filter(t => t.approval === 'archived');
+  $('t-list').innerHTML = (live.map(card).join('') || '<p class="muted">אין עדיין טורנירים.</p>')
+    + (gone.length ? `<details style="margin-top:12px"><summary class="muted" style="cursor:pointer">טורנירים שהוסרו (${gone.length})</summary>${gone.map(card).join('')}</details>` : '');
+  // Counts fill in after the list is already on screen.
+  rows.forEach(t => getCountFromServer(collection(db, 'tournaments', t.id, 'registrations'))
+    .then(c => c.data().count, () => '?')
+    .then(n => { const el = document.querySelector(`[data-count="${CSS.escape(t.id)}"]`); if (el) el.textContent = n; }));
 }
 
 // ── New tournament: one row per category (name + max pairs) ──
