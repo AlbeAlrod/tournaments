@@ -925,13 +925,16 @@ function mountRegWaiver() {
   if (c) setTimeout(() => toast(t(c === 'paid' ? 'reg.cardPaid' : c === 'ok' ? 'reg.cardOk' : 'reg.cardFailed')), 600);
 })();
 
+const seenMine = new Set();
 function renderMyReg() {
   const el = document.getElementById('reg-mine');
   if (!el) return;
   let ids = getMyRegs();
-  // Drop registrations the organizer (or we) removed.
+  // Drop registrations the organizer (or we) removed: only ones seen here earlier and now gone.
+  // A pair that just registered may not be in the list yet (the server creates it), so never drop unseen ids.
+  ids.forEach(id => { if (registrations.some(r => r.id === id)) seenMine.add(id); });
   if (regsLoaded) {
-    const kept = ids.filter(id => registrations.some(r => r.id === id));
+    const kept = ids.filter(id => !seenMine.has(id) || registrations.some(r => r.id === id));
     if (kept.length !== ids.length) { setMyRegs(kept); ids = kept; }
   }
   const mine = ids.map(id => registrations.find(r => r.id === id)).filter(Boolean);
