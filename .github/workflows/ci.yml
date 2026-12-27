@@ -69,3 +69,8 @@ jobs:
       - run: npx playwright install --with-deps chromium webkit
       - name: Real pages in Chromium + WebKit against the emulators
         run: npm run e2e
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-shots
+          path: functions/e2e-shots

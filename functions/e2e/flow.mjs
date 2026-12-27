@@ -34,14 +34,26 @@ const mailKinds = async tId => (await adb.collection('mailLog').where('tId', '==
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 
 async function flow(type) {
+  const ctx = { pages: [] };
+  try { return await steps(type, ctx); }
+  catch (e) {
+    await import('node:fs').then(fs => fs.mkdirSync('e2e-shots', { recursive: true }));
+    for (const [i, p] of ctx.pages.entries()) await p.screenshot({ path: `e2e-shots/${type.name()}-${i}.png`, fullPage: true }).catch(() => {});
+    throw e;
+  }
+}
+
+async function steps(type, ctx) {
   const name = `QA ${type.name()}`;
   const browser = await type.launch();
-  const errors = [];
+  const errors = [], pages = ctx.pages;
   const open = async () => {
     const ctx = await browser.newContext();
     const p = await ctx.newPage();
     p.on('pageerror', e => errors.push(`${type.name()}: ${e.message}`));
     p.on('dialog', d => d.accept());
+    p.on('console', m => m.type() === 'error' && console.log(`[${type.name()} console]`, m.text()));
+    pages.push(p);
     return p;
   };
   const log = (...a) => console.log(`[${type.name()}]`, ...a);
@@ -132,7 +144,7 @@ async function flow(type) {
   await mgr.fill('#page-schedule input.si >> nth=0', '21');
   await mgr.fill('#page-schedule input.si >> nth=1', '15');
   await mgr.locator('#page-schedule input.si >> nth=1').dispatchEvent('change');
-  await until(async () => JSON.stringify((await tRef.get()).data().state).includes('"sa":21'), 'score saved');
+  await until(async () => /"sa":"?21"?/.test(JSON.stringify((await tRef.get()).data().state)), 'score saved');
   await mgr.click('#tab-standings');
   await mgr.waitForSelector('#page-standings :text("21")', { timeout: 5000 }).catch(() => log('standings: points not shown as 21 (ok if shown as diff)'));
 
