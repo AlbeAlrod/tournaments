@@ -39,6 +39,7 @@ async function flow(type) {
   catch (e) {
     await import('node:fs').then(fs => fs.mkdirSync('e2e-shots', { recursive: true }));
     for (const [i, p] of ctx.pages.entries()) await p.screenshot({ path: `e2e-shots/${type.name()}-${i}.png`, fullPage: true }).catch(() => {});
+    for (const [i, p] of ctx.pages.entries()) console.log(`--- page ${i} ${p.url()}\n`, (await p.evaluate(() => document.body.innerText + '\nLS=' + JSON.stringify(localStorage)).catch(e => String(e))).slice(0, 2500));
     throw e;
   }
 }
