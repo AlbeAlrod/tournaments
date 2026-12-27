@@ -2,13 +2,15 @@
 // Sign-in is Firebase Auth (email + password); every write is checked by firestore.rules
 // against the custom claims set by the inviteManager Cloud Function.
 import { fbApp, db, escH as esc, doc, getDoc, setDoc, updateDoc, serverTimestamp, applyTheme, applyBrandFonts } from './common.js?v=76';
-import { collection, getDocs, query, where, getCountFromServer } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js';
+import { collection, getDocs, query, where, getCountFromServer, arrayUnion } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, setPersistence, browserSessionPersistence }
   from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js';
 import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-functions.js';
 
 const auth = getAuth(fbApp);
-const inviteManager = httpsCallable(getFunctions(fbApp, 'europe-west1'), 'inviteManager');
+const fns = getFunctions(fbApp, 'europe-west1');
+const inviteManager = httpsCallable(fns, 'inviteManager');
+const deleteTournamentFn = httpsCallable(fns, 'deleteTournament');
 const $ = id => document.getElementById(id);
 let claims = {}, clubId = '', clubs = [], branches = [], brand = {}, club = {}, pastCats = [];
 const logoData = {};   // form prefix → uploaded logo (data URL)
@@ -272,7 +274,8 @@ async function loadTournaments() {
     .map(d => ({ id: d.id, ...d.data() }))
     .sort((a, b) => (b.meta?.eventDate || '').localeCompare(a.meta?.eventDate || ''));
   if (forClub !== clubId) return;
-  pastCats = [...new Set(rows.flatMap(t => (t.categories || []).map(c => c.name?.trim()).filter(Boolean)))];
+  const hidden = new Set(club.hiddenCats || []);
+  pastCats = [...new Set(rows.flatMap(t => (t.categories || []).map(c => c.name?.trim()).filter(Boolean)))].filter(n => !hidden.has(n));
   $('cat-suggest').innerHTML = pastCats.map(n => `<option value="${esc(n)}"></option>`).join('');
   renderQuickCats();
   const bName = id => branches.find(b => b.id === id)?.name || id;
@@ -284,7 +287,8 @@ async function loadTournaments() {
         <a class="mini ok" href="${esc(tLink(t.id))}" target="_blank" rel="noopener">ניהול</a>
         <button class="mini" onclick="copyText('${esc(tLink(t.id))}')">העתקת קישור</button>
         ${claims.role !== 'super' ? '' : t.approval === 'archived'
-          ? `<button class="mini" onclick="setApproval('${esc(t.id)}','approved')">החזרה</button>`
+          ? `<button class="mini" onclick="setApproval('${esc(t.id)}','approved')">החזרה</button>
+             <button class="mini danger" onclick="purgeTournament('${esc(t.id)}','${esc(t.meta?.name || '')}')">מחיקה לצמיתות</button>`
           : `<button class="mini" onclick="removeTournament('${esc(t.id)}','${esc(t.meta?.name || '')}')">הסרה</button>`}
       </div></div>`;
   // Removed tournaments stay out of the way, folded at the bottom.
@@ -313,7 +317,22 @@ function renderQuickCats() {
   const used = new Set(catRows().map(r => r.querySelector('.cat-name').value.trim()));
   const left = pastCats.filter(n => !used.has(n));
   $('cat-quick').innerHTML = left.length ? '<span class="muted">מטורנירים קודמים: </span>' +
-    left.map(n => `<button class="chip" onclick="quickCat(this.textContent)">${esc(n)}</button>`).join('') : '';
+    left.map(n => `<span class="chip"><button type="button" class="chip-txt" onclick="quickCat(this.textContent)">${esc(n)}</button><button type="button" class="chip-x" title="הסרה מההיסטוריה" aria-label="הסרת ${esc(n)} מההיסטוריה" onclick="hideCat(this.previousElementSibling.textContent)">×</button></span>`).join('') : '';
+}
+// A past category name the club no longer wants suggested.
+async function hideCat(name) {
+  try {
+    await updateDoc(doc(db, 'clubs', clubId), { hiddenCats: arrayUnion(name) });
+    club.hiddenCats = [...(club.hiddenCats || []), name];
+    pastCats = pastCats.filter(n => n !== name);
+    $('cat-suggest').innerHTML = pastCats.map(n => `<option value="${esc(n)}"></option>`).join('');
+    renderQuickCats();
+  } catch (e) { toast('ההסרה נכשלה'); }
+}
+async function purgeTournament(id, name) {
+  if (!confirm(`למחוק לצמיתות את "${name}" עם כל ההרשמות שלו? אי אפשר לשחזר.`)) return;
+  try { await deleteTournamentFn({ tId: id }); toast('נמחק'); await loadTournaments(); }
+  catch (e) { toast('המחיקה נכשלה'); }
 }
 function quickCat(name) {
   const empty = catRows().find(r => !r.querySelector('.cat-name').value.trim());
@@ -377,5 +396,5 @@ function copyText(text) {
   navigator.clipboard.writeText(text).then(() => toast('הועתק'), () => toast('ההעתקה נכשלה'));
 }
 
-Object.assign(window, { login, resetPw, logout, showTab, openClub, pickLogo, createClub, toggleEditClub, setApproval, removeTournament, saveClub,
+Object.assign(window, { login, resetPw, logout, showTab, openClub, pickLogo, createClub, toggleEditClub, setApproval, removeTournament, purgeTournament, hideCat, saveClub,
   addBranch, addCatRow, renderQuickCats, quickCat, createTournament, invite, copyText });

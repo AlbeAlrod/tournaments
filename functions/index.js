@@ -135,6 +135,19 @@ export const listTournamentManagers = onCall(async req => {
   return { managers: Object.values(staff).map(({ email, trole }) => ({ email, trole })) };
 });
 
+// Super-admin wipes a removed (archived) tournament for good: the doc, its registrations and their private docs, its waivers.
+export const deleteTournament = onCall(async req => {
+  if (req.auth?.token?.role !== 'super') fail('permission-denied', 'super-only');
+  const ref = db.doc(`tournaments/${str(req.data?.tId, 200) || fail('invalid-argument', 'tId')}`);
+  const t = (await ref.get()).data();
+  if (!t) fail('not-found', 'tournament');
+  if (t.approval !== 'archived') fail('failed-precondition', 'remove-first');
+  const waivers = await db.collection('waivers').where('tId', '==', ref.id).get();
+  await Promise.all(waivers.docs.map(d => d.ref.delete()));
+  await db.recursiveDelete(ref);
+  return { ok: true };
+});
+
 export const removeTournamentManager = onCall(async req => {
   const { tId } = req.data || {};
   const email = str(req.data?.email, 200).toLowerCase();

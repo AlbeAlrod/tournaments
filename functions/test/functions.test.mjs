@@ -181,3 +181,19 @@ test('tournament managers by email: full managers add and remove them, access is
   assert.deepEqual((await aauth.getUserByEmail('t1@m.co')).customClaims, { tours: {} });
   assert.deepEqual((await call('listTournamentManagers', { tId: 'sec' })).managers, []);
 });
+
+test('deleteTournament: super only, removed tournaments only, wipes registrations', async () => {
+  const ref = adb.doc('tournaments/gone');
+  await ref.set({ secure: true, clubId: 'mentor', approval: 'approved', meta: { name: 'x' } });
+  await ref.collection('registrations').doc('r1').set({ p1: 'a' });
+  await ref.collection('registrations').doc('r1').collection('private').doc('contact').set({ phone: '1' });
+  await signInAs('own', { role: 'owner', club: 'mentor' });
+  assert.equal(await code(call('deleteTournament', { tId: 'gone' })), 'functions/permission-denied');
+  await signInAs('sup', { role: 'super' });
+  assert.equal(await code(call('deleteTournament', { tId: 'gone' })), 'functions/failed-precondition');
+  await ref.update({ approval: 'archived' });
+  assert.deepEqual(await call('deleteTournament', { tId: 'gone' }), { ok: true });
+  assert.equal((await ref.get()).exists, false);
+  assert.equal((await ref.collection('registrations').doc('r1').collection('private').doc('contact').get()).exists, false);
+  await signOut(auth);
+});

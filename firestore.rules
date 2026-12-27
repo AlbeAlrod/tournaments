@@ -110,6 +110,9 @@ service cloud.firestore {
     match /clubs/{clubId} {
       allow read:  if true;
       allow write: if isSuper();
+      // The club's owner may hide past category names from the suggestions.
+      allow update: if signedIn() && tok().get('role', '') == 'owner' && tok().get('club', '') == clubId
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hiddenCats']);
       match /branches/{branchId} {
         allow read:  if true;
         allow write: if isSuper() || (signedIn() && tok().get('role', '') == 'owner' && tok().get('club', '') == clubId);
