@@ -3,11 +3,12 @@
 // against the custom claims set by the inviteManager Cloud Function.
 import { fbApp, db, escH as esc, doc, getDoc, setDoc, updateDoc, serverTimestamp, applyTheme, applyBrandFonts } from './common.js?v=77';
 import { collection, getDocs, query, where, getCountFromServer, arrayUnion } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js';
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, setPersistence, browserSessionPersistence }
+import { initializeAuth, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, browserSessionPersistence }
   from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js';
 import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-functions.js';
 
-const auth = getAuth(fbApp);
+// Signed in until the browser closes. Set here once: setPersistence() at click time took ~10s in Safari.
+const auth = initializeAuth(fbApp, { persistence: browserSessionPersistence });
 const fns = getFunctions(fbApp, 'europe-west1');
 const inviteManager = httpsCallable(fns, 'inviteManager');
 const deleteTournamentFn = httpsCallable(fns, 'deleteTournament');
@@ -69,8 +70,6 @@ async function login() {
   btn.disabled = true; btn.textContent = 'נכנסים…';
   t0 = performance.now(); mark('click');
   try {
-    await setPersistence(auth, browserSessionPersistence);   // signed in until the browser closes
-    mark('persistence');
     await signInWithEmailAndPassword(auth, $('lg-email').value.trim(), $('lg-pw').value);
     mark('signed in');
   }
