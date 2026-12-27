@@ -12,12 +12,15 @@ const SITE_URL = defineString('SITE_URL', { default: 'https://tournaments-33619.
 const SUPER_EMAIL = defineString('SUPER_EMAIL', { default: 'none' });
 
 let transport;
+// Plain-text twin of the HTML: spam filters distrust HTML-only mail.
+const toText = html => html.replace(/<a [^>]*href="([^"]*)"[^>]*>([^<]*)<\/a>/g, '$2: $1').replace(/<\/(p|h2|div)>/g, '\n').replace(/<[^>]+>/g, '')
+  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\n\s*\n+/g, '\n\n').trim();
 export async function sendMail(to, subject, html, meta) {
   const url = SMTP_URL.value();
   const live = /^smtps?:\/\//.test(url);
   if (live) {
     transport ??= nodemailer.createTransport(url);
-    await transport.sendMail({ from: MAIL_FROM.value().includes('@') ? MAIL_FROM.value() : undefined, to, subject, html });
+    await transport.sendMail({ from: MAIL_FROM.value().includes('@') ? MAIL_FROM.value() : undefined, to, subject, html, text: toText(html) });
   }
   await getFirestore().collection('mailLog').add({ to, subject, ...meta, sent: live, at: FieldValue.serverTimestamp() });
 }

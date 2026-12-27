@@ -815,8 +815,11 @@ async function showReceipt(regId) {
   try {
     const d = (await getDoc(doc(REGS_REF, regId, 'private', 'receipt'))).data();
     if (!d?.image) return toast(t('admin.noReceipt'));
-    const blob = await (await fetch(d.image)).blob();
-    window.open(URL.createObjectURL(blob), '_blank', 'noopener');
+    const o = document.createElement('div');
+    o.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;cursor:zoom-out;padding:16px';
+    o.innerHTML = `<img src="${d.image}" alt="" style="max-width:100%;max-height:100%;border-radius:8px"/>`;
+    o.onclick = () => o.remove();
+    document.body.appendChild(o);
   } catch(e) { toast(t('admin.noReceipt')); }
 }
 
@@ -971,7 +974,8 @@ function renderReceipt() {
       <div class="d-receipt-line"><span class="d-muted">${t('reg.receiptPair')}</span> <strong>${dnH(lastReceipt.p1 + ' / ' + lastReceipt.p2)}</strong></div>
       <div class="d-receipt-line"><span class="d-muted">${t('reg.catLabel')}</span> <strong><bdi>${escH(cat ? cat.name : '')}</bdi></strong></div>
       <div class="d-receipt-line"><span class="d-muted">${t('reg.receiptStatus')}</span> <strong>${t(lastReceipt.status === 'waitlist' ? 'reg.waitlisted' : 'reg.pendingApproval')}</strong></div>
-      ${secure ? `<p class="d-muted">${t(lastReceipt.status === 'waitlist' ? 'reg.waitlistNote' : 'reg.approvalNote')}</p>` : ''}
+      ${secure ? `<p class="d-muted">${t(lastReceipt.status === 'waitlist' ? 'reg.waitlistNote' : 'reg.approvalNote')}</p>
+      <p class="d-muted">${t('reg.checkSpam')}</p>` : ''}
       ${(() => { const r = registrations.find(x => x.id === lastReceipt.regId); return r && curWaiver() && !r.waiver2
         ? `<p><strong>שלב אחרון:</strong> גם <bdi>${escH(r.p2)}</bdi> צריך/ה לחתום על כתב הוויתור. שלחו לו/ה את הקישור:</p>${missingSignHTML(r, false)}` : ''; })()}
       <div id="receipt-pay-wrap"></div>
