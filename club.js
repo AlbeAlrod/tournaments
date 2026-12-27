@@ -1,15 +1,17 @@
 // club.html — club / branch managers and the super-admin, for SECURE tournaments only.
 // Sign-in is Firebase Auth (email + password); every write is checked by firestore.rules
 // against the custom claims set by the inviteManager Cloud Function.
-import { fbApp, db, escH as esc, doc, getDoc, setDoc, updateDoc, serverTimestamp, applyTheme, applyBrandFonts } from './common.js?v=77';
+import { fbApp, db, EMU, escH as esc, doc, getDoc, setDoc, updateDoc, serverTimestamp, applyTheme, applyBrandFonts } from './common.js?v=77';
 import { collection, getDocs, query, where, getCountFromServer, arrayUnion } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js';
-import { initializeAuth, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, browserSessionPersistence }
+import { initializeAuth, connectAuthEmulator, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, browserSessionPersistence }
   from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js';
-import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-functions.js';
+import { getFunctions, httpsCallable, connectFunctionsEmulator } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-functions.js';
 
 // Signed in until the browser closes. Set here once: setPersistence() at click time took ~10s in Safari.
 const auth = initializeAuth(fbApp, { persistence: browserSessionPersistence });
+if (EMU) connectAuthEmulator(auth, 'http://localhost:9099', { disableWarnings: true });
 const fns = getFunctions(fbApp, 'europe-west1');
+if (EMU) connectFunctionsEmulator(fns, 'localhost', 5001);
 const inviteManager = httpsCallable(fns, 'inviteManager');
 const deleteTournamentFn = httpsCallable(fns, 'deleteTournament');
 const $ = id => document.getElementById(id);

@@ -17,7 +17,7 @@
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
 import {
-  initializeFirestore, getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, serverTimestamp
+  initializeFirestore, getFirestore, connectFirestoreEmulator, doc, getDoc, setDoc, updateDoc, onSnapshot, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 
 // Re-exported so callers get the SDK through one door and cannot accidentally
@@ -37,6 +37,9 @@ export const fbApp = initializeApp(firebaseConfig);
 // Long polling from the start: Safari spent ~8s on the default streaming connection before the first read.
 // (A second copy of this module under another ?v= finds it already set up.)
 export const db    = (() => { try { return initializeFirestore(fbApp, { experimentalForceLongPolling: true }); } catch (_) { return getFirestore(fbApp); } })();
+// Local testing only: http://localhost:… talks to the Firebase emulators (production is never served from localhost).
+export const EMU = location.hostname === 'localhost';
+if (EMU) try { connectFirestoreEmulator(db, 'localhost', 8080); } catch (_) {}
 
 // ============ HTML ESCAPE ============
 export const escH = s => String(s||'')
