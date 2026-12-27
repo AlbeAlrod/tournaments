@@ -344,7 +344,9 @@ function subscribeRegistrations() {
     onSnapshot(REGS_REF, snap => {
       registrations = snap.docs.map(d => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }), ...contacts[d.id] }))
         .sort((a, b) => regTime(a) - regTime(b));
-      regsLoaded = true;
+      // Only a server answer may prune "my registrations": a first snapshot from the local cache can be
+      // empty (seen in Safari), and pruning on it erased the pair's own entry for good.
+      if (!snap.metadata.fromCache) regsLoaded = true;
       loadContacts();
       done();
       openSignLinkOnce();
