@@ -54,11 +54,14 @@ const tLink = id => new URL(`index.html?t=${encodeURIComponent(id)}`, location.h
 // ── Auth ─────────────────────────────────────────────────────
 async function login() {
   showErr('lg-err', '');
+  const btn = $('lg-btn');
+  btn.disabled = true; btn.textContent = 'נכנסים…';
   try {
     await setPersistence(auth, browserSessionPersistence);   // signed in until the browser closes
     await signInWithEmailAndPassword(auth, $('lg-email').value.trim(), $('lg-pw').value);
   }
   catch (e) { showErr('lg-err', e.code === 'auth/too-many-requests' ? 'יותר מדי ניסיונות. נסו שוב מאוחר יותר.' : 'מייל או סיסמה שגויים.'); }
+  finally { btn.disabled = false; btn.textContent = 'כניסה'; }
 }
 async function resetPw() {
   const email = $('lg-email').value.trim();
@@ -69,7 +72,8 @@ async function resetPw() {
 const logout = () => signOut(auth);
 
 onAuthStateChanged(auth, async u => {
-  claims = u ? (await u.getIdTokenResult(true)).claims : {};
+  claims = u ? (await u.getIdTokenResult()).claims : {};
+  if (u && !claims.role) claims = (await u.getIdTokenResult(true)).claims;
   const staff = !!ROLE[claims.role];
   $('screen-login').classList.toggle('h', staff);
   $('screen-app').classList.toggle('h', !staff);
@@ -150,7 +154,7 @@ function readClubForm(p) {
 async function loadSuper() {
   clubs = (await getDocs(collection(db, 'clubs'))).docs.map(d => ({ id: d.id, ...d.data() }));
   $('club-pick').innerHTML = clubs.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
-  await loadPending();
+  loadPending().catch(() => {});
   let last = ''; try { last = localStorage.getItem('club') || ''; } catch (_) {}
   const has = id => clubs.some(c => c.id === id);
   const want = [clubId, brandParam, last, 'mentor'].find(has) || clubs[0]?.id;
@@ -227,7 +231,8 @@ async function openClub(id) {
   const seq = ++openSeq;
   clubId = id;
   if (claims.role === 'super') try { localStorage.setItem('club', id); } catch (_) {}
-  const data = (await getDoc(doc(db, 'clubs', id))).data() || {};
+  const [cs, bsnap] = await Promise.all([getDoc(doc(db, 'clubs', id)), getDocs(collection(db, 'clubs', id, 'branches'))]);
+  const data = cs.data() || {};
   if (seq !== openSeq) return;
   club = data;
   $('club-pick').value = id;
@@ -237,9 +242,7 @@ async function openClub(id) {
   $('ec-wrap').classList.add('h');
   $('hub-link').href = $('hub-link').textContent = new URL(`tournaments.html?club=${encodeURIComponent(id)}`, location.href).href;
   applyBrand(club.brand);
-  const bs = (await getDocs(collection(db, 'clubs', id, 'branches'))).docs.map(d => ({ id: d.id, ...d.data() }));
-  if (seq !== openSeq) return;
-  branches = bs;
+  branches = bsnap.docs.map(d => ({ id: d.id, ...d.data() }));
   const mine = claims.role === 'branch' ? branches.filter(b => b.id === claims.branch) : branches;
   const opts = mine.map(b => `<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('');
   $('nt-branch').innerHTML = opts;
