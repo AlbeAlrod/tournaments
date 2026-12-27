@@ -17,7 +17,7 @@
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
 import {
-  getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, serverTimestamp
+  initializeFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 
 // Re-exported so callers get the SDK through one door and cannot accidentally
@@ -34,7 +34,8 @@ const firebaseConfig = {
   appId: "1:409384565600:web:61bd55676343d6035abc05"
 };
 export const fbApp = initializeApp(firebaseConfig);
-export const db    = getFirestore(fbApp);
+// Long polling from the start: Safari spent ~8s on the default streaming connection before the first read.
+export const db    = initializeFirestore(fbApp, { experimentalForceLongPolling: true });
 
 // ============ HTML ESCAPE ============
 export const escH = s => String(s||'')
