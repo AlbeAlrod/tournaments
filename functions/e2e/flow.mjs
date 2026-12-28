@@ -119,7 +119,7 @@ async function steps(type, ctx) {
   // ── Player uploads the payment screenshot ──
   await player.reload();
   await player.setInputFiles('input[type=file][onchange^="uploadReceipt"]', { name: 'pay.png', mimeType: 'image/png', buffer: PNG });
-  await until(async () => (await adb.doc(`tournaments/${tId}/registrations/${regId}`).get()).data().receiptAt, 'receiptAt');
+  await until(async () => (await adb.doc(`tournaments/${tId}/registrations/${regId}`).get()).data().receiptAt1, 'receiptAt1');
 
   // ── Manager views it in-page and marks paid ──
   await mgr.click('button:has-text("צפייה")');
