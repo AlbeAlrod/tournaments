@@ -174,8 +174,8 @@ onAuthStateChanged(auth, async u => {
   if (!staff) return;
   $('who').textContent = `${u.email} · ${ROLE[claims.role]}`;
   renderPush();
-  httpsCallable(fns, 'appSeen')({ standalone }).catch(() => {});
-  if (claims.role === 'super') loadMgrStatus();
+  const seen = httpsCallable(fns, 'appSeen')({ standalone }).catch(() => {});
+  if (claims.role === 'super') seen.then(loadMgrStatus);   // after this visit is recorded
   const sup = claims.role === 'super';
   $('tabs').classList.toggle('h', !sup);
   $('club-pick-box').classList.toggle('h', !sup);
