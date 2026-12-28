@@ -47,7 +47,7 @@ async function loadMgrStatus() {
     const { managers } = (await httpsCallable(fns, 'managersStatus')()).data;
     const when = ms => !ms ? 'לא נכנס/ה' : new Intl.DateTimeFormat('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }).format(ms);
     const cName = id => clubs.find(c => c.id === id)?.name || id;
-    const role = m => m.role === 'super' ? 'מנהל מערכת' : m.role === 'owner' ? `בעל מועדון · ${cName(m.club)}` : m.role === 'branch' ? `מנהל סניף · ${cName(m.club)} · סניף ${m.branch}` : 'מנהל טורניר';
+    const role = m => m.role === 'super' ? 'מנהל מערכת' : m.role === 'owner' ? `בעל מועדון · ${cName(m.club)}` : m.role === 'branch' ? `מנהל סניף · ${cName(m.club)} · ${m.club !== clubId ? `סניף ${m.branch}` : branches.find(b => b.id === m.branch) ? `סניף ${branches.find(b => b.id === m.branch).name}` : `⚠️ סניף לא מזוהה (${m.branch})`}` : 'מנהל טורניר';
     managers.sort((a, b) => b.lastSeen - a.lastSeen);
     box.innerHTML = managers.length ? managers.map(m => `<div class="mgr-row">
       <div><b dir="ltr">${esc(m.email)}</b><div class="muted">${esc(role(m))}</div></div>
