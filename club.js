@@ -2,7 +2,7 @@
 // Sign-in is Firebase Auth (email + password); every write is checked by firestore.rules
 // against the custom claims set by the inviteManager Cloud Function.
 import { fbApp, db, EMU, escH as esc, doc, getDoc, setDoc, updateDoc, serverTimestamp, applyTheme, applyBrandFonts } from './common.js?v=78';
-import { collection, getDocs, query, where, getCountFromServer, arrayUnion } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js';
+import { collection, getDocs, query, where, getCountFromServer, arrayUnion, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js';
 import { initializeAuth, connectAuthEmulator, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, indexedDBLocalPersistence, browserLocalPersistence }
   from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js';
 import { setAppIcon, canInstall, install } from './appicon.js?v=1';
@@ -160,7 +160,9 @@ async function resetPw() {
   await sendPasswordResetEmail(auth, email).catch(() => {});
   showErr('lg-err', 'אם המייל רשום, נשלח אליו קישור לאיפוס סיסמה.');
 }
-const logout = () => signOut(auth);
+const logout = () => { pendingUnsub?.(); pendingUnsub = null; return signOut(auth); };
+// Back to the app after a while: refresh the club's tournament list.
+document.addEventListener('visibilitychange', () => { if (!document.hidden && clubId && auth.currentUser) loadTournaments(); });
 
 onAuthStateChanged(auth, async u => {
   mark('auth state');
@@ -257,9 +259,16 @@ async function loadSuper() {
   showTab(clubs.length ? 'club' : 'system');
 }
 
-async function loadPending() {
-  const snap = await getDocs(query(collection(db, 'tournaments'), where('approval', '==', 'pending')));
-  const rows = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+// Live: a tournament a club opens shows up here at once, also in the app left open in the background.
+let pendingUnsub = null;
+function loadPending() {
+  pendingUnsub?.();
+  return new Promise(resolve => {
+    pendingUnsub = onSnapshot(query(collection(db, 'tournaments'), where('approval', '==', 'pending')),
+      snap => { renderPending(snap.docs.map(d => ({ id: d.id, ...d.data() }))); resolve(); }, () => resolve());
+  });
+}
+function renderPending(rows) {
   const cName = id => clubs.find(c => c.id === id)?.name || id;
   $('pending-count').textContent = rows.length;
   $('pending-count').classList.toggle('h', !rows.length);
@@ -283,7 +292,6 @@ async function setApproval(id, approval) {
   try {
     await updateDoc(doc(db, 'tournaments', id), { approval, reviewedAt: serverTimestamp() });
     toast({ approved: 'הטורניר פורסם', rejected: 'הטורניר נדחה', archived: 'הטורניר הוסר' }[approval]);
-    await loadPending();
     if (clubId) await loadTournaments();
   } catch (e) { toast('הפעולה נכשלה'); }
 }
@@ -466,7 +474,6 @@ async function createTournament() {
     showErr('nt-err', '');
     toast(approval === 'approved' ? 'הטורניר נוצר ופורסם' : 'הטורניר נוצר ונשלח לאישור');
     await loadTournaments();
-    if (claims.role === 'super') await loadPending();
   } catch (e) { showErr('nt-err', 'יצירת הטורניר נכשלה.'); }
 }
 

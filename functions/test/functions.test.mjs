@@ -238,3 +238,19 @@ test('managersStatus: only the super-admin sees who installed the app and has no
   assert.ok(own, JSON.stringify(managers));
   await signOut(auth);
 });
+
+test('push: a club tournament waiting for approval notifies the super-admin only', async () => {
+  const { createECDH, randomBytes } = await import('node:crypto');
+  await signInAs('p-sup', { role: 'super' });
+  await call('savePushSub', { sub: { endpoint: 'https://push.invalid/sup', keys: {
+    p256dh: createECDH('prime256v1').generateKeys().toString('base64url'), auth: randomBytes(16).toString('base64url') } } });
+  await signOut(auth);
+  await adb.doc('tournaments/pendT').set({ ...T, approval: 'pending', meta: { ...T.meta, name: 'חדש' } });
+  const end = Date.now() + 10000;
+  let uids = [];
+  while (Date.now() < end && !uids.includes('p-sup')) {
+    uids = (await adb.collection('pushLog').where('tId', '==', 'pendT').get()).docs.map(d => d.data().uid);
+    await new Promise(r => setTimeout(r, 200));
+  }
+  assert.deepEqual([...new Set(uids)], ['p-sup']);
+});
