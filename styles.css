@@ -1208,3 +1208,7 @@ body:lang(he) { letter-spacing: 0; }
 .lv-line { font-size: 13px; }
 
 .d-pay-player.me { outline: 2px solid var(--primary); border-radius: 10px; padding: 6px 8px; }
+
+.lv-accept { display: flex; gap: 8px; align-items: center; font-weight: 500; cursor: pointer; }
+.lv-accept input { width: 20px; height: 20px; accent-color: var(--primary); }
+.note-plain { padding: 10px 14px; }
