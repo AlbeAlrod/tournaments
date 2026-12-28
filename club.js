@@ -1,7 +1,7 @@
 // club.html — club / branch managers and the super-admin, for SECURE tournaments only.
 // Sign-in is Firebase Auth (email + password); every write is checked by firestore.rules
 // against the custom claims set by the inviteManager Cloud Function.
-import { fbApp, db, EMU, escH as esc, doc, getDoc, setDoc, updateDoc, serverTimestamp, applyTheme, applyBrandFonts } from './common.js?v=77';
+import { fbApp, db, EMU, escH as esc, doc, getDoc, setDoc, updateDoc, serverTimestamp, applyTheme, applyBrandFonts } from './common.js?v=78';
 import { collection, getDocs, query, where, getCountFromServer, arrayUnion } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js';
 import { initializeAuth, connectAuthEmulator, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, browserSessionPersistence }
   from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js';
@@ -182,8 +182,8 @@ function clubForm(p, c = {}) {
     <div><label for="${p}-name">שם המועדון</label><input class="form-input" id="${p}-name" value="${esc(c.name || '')}"/></div>
     <div><label for="${p}-sport">ענף</label><select class="form-input" id="${p}-sport">
       ${Object.entries(SPORTS).map(([k, v]) => `<option value="${k}" ${(c.sport || 'footvolley') === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
-    <div><label for="${p}-primary">צבע ראשי</label><input class="form-input" id="${p}-primary" type="color" value="${esc(b.primary || '#652d92')}"/></div>
-    <div><label for="${p}-secondary">צבע משני</label><input class="form-input" id="${p}-secondary" type="color" value="${esc(b.secondary || '#7a3fb0')}"/></div>
+    <div><label for="${p}-primary">צבע ראשי</label><input class="form-input" id="${p}-primary" type="color" value="${esc(b.primary || '#e5ce0d')}"/></div>
+    <div><label for="${p}-secondary">צבע משני</label><input class="form-input" id="${p}-secondary" type="color" value="${esc(b.secondary || '#000000')}"/></div>
     <div><label>לוגו</label><div class="logo-row">
       <img id="${p}-logo-prev" class="logo-prev${b.logo ? '' : ' h'}" src="${esc(b.logo || '')}" alt=""/>
       <label class="mini" style="margin:0;font-weight:400">${b.logo ? 'החלפת לוגו' : 'העלאת לוגו'}
@@ -432,7 +432,7 @@ async function createTournament() {
         payDeadlineHours: Math.max(1, parseInt($('nt-hours').value) || 24),
         sport: club.sport || 'footvolley', lang: 'he', phase: 'registration', regOpen: true, showRegistered: true,
         coordinated: true, parallelCategories: true, catOrder: 'parallel',
-        primaryColor: brand.primary || '#652d92', secondaryColor: brand.secondary || '#7a3fb0', bgColor: '',
+        primaryColor: brand.primary || '#e5ce0d', secondaryColor: brand.secondary || '#000000', bgColor: '',
         logoUrl: brand.logo || '', fonts: brand.fonts || [], neutralText: !!brand.neutralText,
         groupColors: [], sponsorLogos: [], regNote: '', paymentLink2: '', paymentLink2Label: ''
       },

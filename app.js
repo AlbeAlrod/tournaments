@@ -6,7 +6,7 @@ import {
 import { pickImage, attachDropZone } from "./uploader.js?v=73";
 import { t, initLang, setLang, getLang, applyStatic, fmtDate, tRound, tSlot } from './i18n.js?v=85';
 // Same Firebase config as below, so common.js's initializeApp returns this app (no duplicate).
-import { onColor, applyBrandFonts, EMU } from './common.js?v=77';
+import { onColor, applyBrandFonts, EMU } from './common.js?v=78';
 import { buildDE, deDeps, resolveDE } from './core/de.js?v=1';
 import { waiverFor, waiverHTML, initWaiver, readWaiver, openSignDialog, closeSignDialog, openWaiverViewer } from './waiver.js?v=1';
 
@@ -47,8 +47,8 @@ async function callFn(name, data) {
 const tId = new URLSearchParams(location.search).get('t');
 
 // ============ STATE ============
-const DEF_PRIMARY = '#652d92';
-let meta = { name:'', logoUrl:'', primaryColor:DEF_PRIMARY, secondaryColor:'#7a3fb0',
+const DEF_PRIMARY = '#e5ce0d';
+let meta = { name:'', logoUrl:'', primaryColor:DEF_PRIMARY, secondaryColor:'#000000',
   paymentLink:'', paymentLinkLabel:'', paymentLink2:'', paymentLink2Label:'',
   regNote:'', sponsorLogos: [],
   eventDate:'', venue:'', price:'',   // optional tournament info card (Register + Schedule)
@@ -3295,8 +3295,8 @@ function renderScheduleContent() {
     brs.forEach(b=>{ if(!b.done && t2m(time) >= b.at){ b.done=true;
       const bl=document.createElement('div'); bl.className='tblock';
       bl.innerHTML=`<div class="thdr"><span class="tlbl">${m2t(b.at)}</span><div class="tline"></div></div>`+
-        `<div style="margin:6px 0 2px;padding:11px 14px;border:1.5px dashed var(--primary,#652d92);border-radius:12px;`+
-        `background:color-mix(in srgb,var(--primary,#652d92) 7%,transparent);font-weight:600;color:var(--primary,#652d92);display:flex;gap:8px;align-items:center">`+
+        `<div style="margin:6px 0 2px;padding:11px 14px;border:1.5px dashed var(--primary);border-radius:12px;`+
+        `background:color-mix(in srgb,var(--primary) 7%,transparent);font-weight:600;color:var(--primary);display:flex;gap:8px;align-items:center">`+
         `<span class="ic ic-meal" aria-hidden="true"></span><span>${t('sched.breakLine', { note: escH(dinnerNote), min: b.min,
           from: `<span class="num">${m2t(b.at)}</span>`, to: `<span class="num">${m2t(b.at+b.min)}</span>` })}</span></div>`;
       el.appendChild(bl);

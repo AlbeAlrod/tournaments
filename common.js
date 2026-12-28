@@ -166,7 +166,7 @@ export function onColor(bgHex) {
 export function applyTheme(primary, secondary, opts = {}) {
   const { bgColor = '', hasLogo = false } = opts;
 
-  primary   = primary   || '#652d92';
+  primary   = primary   || '#e5ce0d';
   secondary = secondary || primary;
 
   const [r1,g1,b1] = hexToRgb(primary);
