@@ -1,10 +1,11 @@
 // club.html — club / branch managers and the super-admin, for SECURE tournaments only.
 // Sign-in is Firebase Auth (email + password); every write is checked by firestore.rules
 // against the custom claims set by the inviteManager Cloud Function.
-import { fbApp, db, EMU, escH as esc, doc, getDoc, setDoc, updateDoc, serverTimestamp, applyTheme, applyBrandFonts } from './common.js?v=77';
+import { fbApp, db, EMU, escH as esc, doc, getDoc, setDoc, updateDoc, serverTimestamp, applyTheme, applyBrandFonts } from './common.js?v=78';
 import { collection, getDocs, query, where, getCountFromServer, arrayUnion } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js';
 import { initializeAuth, connectAuthEmulator, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, browserSessionPersistence }
   from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js';
+import { setAppIcon, canInstall, install } from './appicon.js?v=1';
 import { getFunctions, httpsCallable, connectFunctionsEmulator } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-functions.js';
 
 // Signed in until the browser closes. Set here once: setPersistence() at click time took ~10s in Safari.
@@ -34,6 +35,19 @@ async function renderPush() {
         ? `<div>🔔 <b>התראות לטלפון</b><div class="muted">התראה על כל הרשמה חדשה ועל כל אישור תשלום שמועלה.</div></div>
            <button class="submit-btn" style="width:auto;padding:10px 18px" onclick="pushOn()">הפעלת התראות</button>`
         : `<div class="muted">הדפדפן הזה לא תומך בהתראות.</div>`;
+  box.innerHTML += `<div style="display:flex;gap:8px;flex-wrap:wrap">
+    ${canInstall() && !standalone ? '<button class="mini" onclick="installApp()">📲 התקנה</button>' : ''}
+    <button class="mini" onclick="shareApp()">שיתוף האפליקציה</button></div>`;
+}
+addEventListener('installable', () => renderPush());
+async function installApp() { if (await install()) toast('האפליקציה הותקנה'); renderPush(); }
+// A link that walks another manager through installing (logo of this club on the page and the icon).
+async function shareApp() {
+  const url = `${location.origin}/install.html${clubId ? `?club=${encodeURIComponent(clubId)}` : ''}`;
+  try {
+    if (navigator.share) await navigator.share({ title: 'אפליקציית הטורנירים', text: 'להתקנת אפליקציית ניהול הטורנירים:', url });
+    else { await navigator.clipboard.writeText(url); toast('הקישור להתקנה הועתק'); }
+  } catch (_) {}
 }
 async function pushOn() {
   try {
@@ -80,29 +94,7 @@ function applyBrand(b = {}) {
   if (b.logo) setAppIcon(b.logo);
 }
 
-// Home-screen icon = the club's logo on white (iPhone reads apple-touch-icon when "Add to Home Screen" is tapped).
-// Kept in localStorage so it's in place on the next load even before sign-in.
-function useAppIcon(png) {
-  document.querySelector('link[rel="apple-touch-icon"]')?.setAttribute('href', png);
-  const m = { name: 'ניהול טורנירים', short_name: 'טורנירים', start_url: `${location.origin}/club.html`, scope: `${location.origin}/`,
-    display: 'standalone', dir: 'rtl', lang: 'he', background_color: '#ffffff', theme_color: '#ffffff',
-    icons: [{ src: png, sizes: '512x512', type: 'image/png', purpose: 'any' }] };
-  document.querySelector('link[rel="manifest"]')?.setAttribute('href', URL.createObjectURL(new Blob([JSON.stringify(m)], { type: 'application/manifest+json' })));
-}
-function setAppIcon(logo) {
-  const img = new Image();
-  img.onload = () => {
-    const S = 512, c = Object.assign(document.createElement('canvas'), { width: S, height: S }), x = c.getContext('2d');
-    x.fillStyle = '#fff'; x.fillRect(0, 0, S, S);
-    const w = img.width || 300, h = img.height || 150, k = Math.min(S * 0.78 / w, S * 0.78 / h);
-    x.drawImage(img, (S - w * k) / 2, (S - h * k) / 2, w * k, h * k);
-    const png = c.toDataURL('image/png');
-    try { localStorage.setItem('appIcon', png); } catch (_) {}
-    useAppIcon(png);
-  };
-  img.src = logo;
-}
-try { const p = localStorage.getItem('appIcon'); if (p) useAppIcon(p); } catch (_) {}
+// Home-screen icon and install button: appicon.js
 const brandParam = new URLSearchParams(location.search).get('club');
 if (brandParam) getDoc(doc(db, 'clubs', brandParam)).then(s => applyBrand(s.data()?.brand), () => {});
 
@@ -190,8 +182,8 @@ function clubForm(p, c = {}) {
     <div><label for="${p}-name">שם המועדון</label><input class="form-input" id="${p}-name" value="${esc(c.name || '')}"/></div>
     <div><label for="${p}-sport">ענף</label><select class="form-input" id="${p}-sport">
       ${Object.entries(SPORTS).map(([k, v]) => `<option value="${k}" ${(c.sport || 'footvolley') === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
-    <div><label for="${p}-primary">צבע ראשי</label><input class="form-input" id="${p}-primary" type="color" value="${esc(b.primary || '#652d92')}"/></div>
-    <div><label for="${p}-secondary">צבע משני</label><input class="form-input" id="${p}-secondary" type="color" value="${esc(b.secondary || '#7a3fb0')}"/></div>
+    <div><label for="${p}-primary">צבע ראשי</label><input class="form-input" id="${p}-primary" type="color" value="${esc(b.primary || '#e5ce0d')}"/></div>
+    <div><label for="${p}-secondary">צבע משני</label><input class="form-input" id="${p}-secondary" type="color" value="${esc(b.secondary || '#000000')}"/></div>
     <div><label>לוגו</label><div class="logo-row">
       <img id="${p}-logo-prev" class="logo-prev${b.logo ? '' : ' h'}" src="${esc(b.logo || '')}" alt=""/>
       <label class="mini" style="margin:0;font-weight:400">${b.logo ? 'החלפת לוגו' : 'העלאת לוגו'}
@@ -440,7 +432,7 @@ async function createTournament() {
         payDeadlineHours: Math.max(1, parseInt($('nt-hours').value) || 24),
         sport: club.sport || 'footvolley', lang: 'he', phase: 'registration', regOpen: true, showRegistered: true,
         coordinated: true, parallelCategories: true, catOrder: 'parallel',
-        primaryColor: brand.primary || '#652d92', secondaryColor: brand.secondary || '#7a3fb0', bgColor: '',
+        primaryColor: brand.primary || '#e5ce0d', secondaryColor: brand.secondary || '#000000', bgColor: '',
         logoUrl: brand.logo || '', fonts: brand.fonts || [], neutralText: !!brand.neutralText,
         groupColors: [], sponsorLogos: [], regNote: '', paymentLink2: '', paymentLink2Label: ''
       },
@@ -481,5 +473,5 @@ function copyText(text) {
   navigator.clipboard.writeText(text).then(() => toast('הועתק'), () => toast('ההעתקה נכשלה'));
 }
 
-Object.assign(window, { login, resetPw, logout, showTab, openClub, pickLogo, createClub, toggleEditClub, setApproval, removeTournament, purgeTournament, hideCat, pushOn, pushOff, saveClub,
+Object.assign(window, { login, resetPw, logout, showTab, openClub, pickLogo, createClub, toggleEditClub, setApproval, removeTournament, purgeTournament, hideCat, pushOn, pushOff, installApp, shareApp, saveClub,
   addBranch, addCatRow, renderQuickCats, quickCat, createTournament, invite, copyText });
