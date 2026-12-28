@@ -102,6 +102,27 @@ test('a pair uploads a payment screenshot; only its own phone can, and only a sm
   assert.equal(await code(call('uploadReceipt', { tId: 'plain1', regId: id, phone: '0541116666', image: 'data:image/svg+xml;base64,AA==' })), 'functions/invalid-argument');
   assert.deepEqual(await call('uploadReceipt', { tId: 'plain1', regId: id, phone: '054-111-6666', image }), { ok: true });
   const reg = adb.doc(`tournaments/plain1/registrations/${id}`);
-  assert.ok((await reg.get()).data().receiptAt);
-  assert.equal((await reg.collection('private').doc('receipt').get()).data().image, image);
+  assert.ok((await reg.get()).data().receiptAt1);
+  assert.equal((await reg.collection('private').doc('receipt1').get()).data().image, image);
+  // Player 2 sends their own.
+  assert.deepEqual(await call('uploadReceipt', { tId: 'plain1', regId: id, phone: '0541116666', image, player: 2 }), { ok: true });
+  assert.ok((await reg.get()).data().receiptAt2);
+});
+
+test('each player gets their own mail; one payment is told to that player, both to the pair', async () => {
+  const about = [{ w: 'club', level: 'C' }, { w: 'none', level: 'D', why: 'משחק שנה בחוף', club: 'x' }];
+  const { id } = await call('registerPair', { ...pair, tId: 'plain1', phone: '0541117777', email: 'a@x.co', email2: 'b@x.co', about });
+  assert.deepEqual((await adb.doc(`tournaments/plain1/registrations/${id}/private/contact`).get()).data().about,
+    [{ w: 'club', level: 'C' }, { w: 'none', level: 'D', why: 'משחק שנה בחוף' }]);
+  const reg = adb.doc(`tournaments/plain1/registrations/${id}`);
+  const log = async () => (await adb.collection('mailLog').where('rId', '==', id).get()).docs.map(d => d.data());
+  const until = async (pred, ms = 10000) => { const end = Date.now() + ms; let l; while (!pred(l = await log()) && Date.now() < end) await new Promise(r => setTimeout(r, 200)); return l; };
+  let l = await until(l => l.filter(m => m.kind === 'received').length === 2);
+  assert.deepEqual(l.filter(m => m.kind === 'received').map(m => m.to).sort(), ['a@x.co', 'b@x.co']);
+  await reg.update({ paid1: true });
+  l = await until(l => l.some(m => m.kind === 'paidOne'));
+  assert.deepEqual(l.filter(m => m.kind === 'paidOne').map(m => m.to), ['a@x.co']);
+  await reg.update({ paid2: true, paid: true });
+  l = await until(l => l.filter(m => m.kind === 'paid').length === 2);
+  assert.equal(l.filter(m => m.kind === 'paidOne').length, 1);
 });

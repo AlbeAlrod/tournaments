@@ -9,14 +9,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin/>
 <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin/>
-<link rel="modulepreload" href="app.js?v=85"/>
+<link rel="modulepreload" href="app.js?v=87"/>
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js"/>
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js"/>
 <link rel="modulepreload" href="common.js?v=77"/>
-<link rel="modulepreload" href="i18n.js?v=83"/>
+<link rel="modulepreload" href="i18n.js?v=85"/>
 <link rel="modulepreload" href="uploader.js?v=73"/>
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet"/>
-<link rel="stylesheet" href="styles.css?v=79"/>
+<link rel="stylesheet" href="styles.css?v=81"/>
 </head>
 <body>
 
@@ -129,10 +129,16 @@
             <div id="frm-phone-err" class="fld-err h"></div>
           </div>
           <div class="form-row h" id="frm-email-row">
-            <label for="frm-email" data-i18n="reg.emailLabel">מייל</label>
+            <label for="frm-email" data-i18n="reg.emailLabel">מייל שחקן/ית 1</label>
             <input class="form-input" id="frm-email" type="email" dir="ltr" inputmode="email" autocomplete="email" aria-describedby="frm-email-err"/>
             <div id="frm-email-err" class="fld-err h"></div>
           </div>
+          <div class="form-row h" id="frm-email2-row">
+            <label for="frm-email2" data-i18n="reg.email2Label">מייל שחקן/ית 2</label>
+            <input class="form-input" id="frm-email2" type="email" dir="ltr" inputmode="email" autocomplete="off" aria-describedby="frm-email2-err"/>
+            <div id="frm-email2-err" class="fld-err h"></div>
+          </div>
+          <div id="frm-level" class="h"></div>
           <div class="form-row">
             <label id="frm-cat-lbl" data-i18n="reg.catLabel">קטגוריה</label>
             <div id="frm-cat-wrap" class="cat-pills" role="group" aria-labelledby="frm-cat-lbl" aria-describedby="frm-cat-wrap-err"></div>
@@ -336,6 +342,6 @@
   </div>
 </div>
 
-<script type="module" src="app.js?v=85"></script>
+<script type="module" src="app.js?v=87"></script>
 </body>
 </html>

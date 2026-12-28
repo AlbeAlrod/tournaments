@@ -69,6 +69,7 @@ async function steps(type, ctx) {
   await panel.waitForSelector('#screen-app:not(.h)');
   await panel.waitForFunction(() => document.getElementById('club-name')?.textContent === 'מנטור');
   log('panel sign-in', Date.now() - t0, 'ms');
+  await panel.waitForSelector('#push-card :text("התראות")');
   await panel.click('#tab-club');
   await panel.fill('#nt-name', name);
   await panel.selectOption('#nt-branch', 'tlv');
@@ -94,6 +95,13 @@ async function steps(type, ctx) {
   await player.fill('#frm-p2', 'רון');
   await player.fill('#frm-phone', '0541112222');
   await player.fill('#frm-email', 'p@test.co');
+  await player.fill('#frm-email2', 'q@test.co');
+  // About each player's level
+  await player.click('#frm-level .lv-card >> nth=0 >> .lv-chip >> nth=0');
+  await player.selectOption('#frm-level .lv-card >> nth=0 >> select', 'C');
+  await player.click('#frm-level .lv-card >> nth=1 >> .lv-chip >> nth=2');
+  await player.selectOption('#frm-level .lv-card >> nth=1 >> select', 'D');
+  await player.fill('#frm-level .lv-card >> nth=1 >> textarea', 'משחק שנה בחוף');
   if (await player.locator('#frm-cat-wrap .cat-pill >> nth=0').isVisible()) await player.click('#frm-cat-wrap .cat-pill >> nth=0');
   await player.click('#frm-submit');
   await player.waitForSelector('#reg-receipt :text("ספאם")');
@@ -111,6 +119,7 @@ async function steps(type, ctx) {
   await mgr.waitForSelector('#tab-registrations:not(.h)');
   log('tournament sign-in', Date.now() - t0, 'ms');
   await mgr.click('#tab-registrations');
+  await mgr.waitForSelector('#page-registrations .lv-line:has-text("משחק שנה בחוף")');
   await mgr.click('#page-registrations button.approve');
   await until(async () => (await adb.doc(`tournaments/${tId}/registrations/${regId}`).get()).data().status === 'approved', 'approved');
   await until(async () => (await mailKinds(tId)).includes('approved'), 'approved mail');
@@ -118,15 +127,19 @@ async function steps(type, ctx) {
   // ── Player uploads the payment screenshot ──
   await player.reload();
   await player.setInputFiles('input[type=file][onchange^="uploadReceipt"]', { name: 'pay.png', mimeType: 'image/png', buffer: PNG });
-  await until(async () => (await adb.doc(`tournaments/${tId}/registrations/${regId}`).get()).data().receiptAt, 'receiptAt');
+  await until(async () => (await adb.doc(`tournaments/${tId}/registrations/${regId}`).get()).data().receiptAt1, 'receiptAt1');
 
   // ── Manager views it in-page and marks paid ──
   await mgr.click('button:has-text("צפייה")');
   await mgr.waitForSelector('body > div img[src^="data:image/jpeg"]');
   await mgr.click('body > div img[src^="data:image/jpeg"]');
-  await mgr.check('.d-paid-toggle input');
+  // Each player pays for themself: one tick tells that player; both make the pair paid.
+  await mgr.check('.d-pay-players .d-paid-toggle input >> nth=0');
+  await until(async () => (await mailKinds(tId)).includes('paidOne'), 'paidOne mail');
+  assert.equal((await adb.doc(`tournaments/${tId}/registrations/${regId}`).get()).data().paid, false);
+  await mgr.check('.d-pay-players .d-paid-toggle input >> nth=1');
   await until(async () => (await adb.doc(`tournaments/${tId}/registrations/${regId}`).get()).data().paid === true, 'paid');
-  await until(async () => (await mailKinds(tId)).includes('paid'), 'paid mail');
+  await until(async () => (await mailKinds(tId)).filter(k => k === 'paid').length === 2, 'paid mail to both');
 
   // ── Tournament day: build pools from approved pairs, start, enter a score ──
   const tRef = adb.doc(`tournaments/${tId}`);

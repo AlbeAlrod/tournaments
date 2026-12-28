@@ -197,3 +197,28 @@ test('deleteTournament: super only, removed tournaments only, wipes registration
   assert.equal((await ref.collection('registrations').doc('r1').collection('private').doc('contact').get()).exists, false);
   await signOut(auth);
 });
+
+test('push: managers save a device; a new registration notifies the club owner and super, not another branch', async () => {
+  const { createECDH, randomBytes } = await import('node:crypto');
+  const sub = n => ({ endpoint: `https://push.invalid/${n}`, keys: {
+    p256dh: createECDH('prime256v1').generateKeys().toString('base64url'), auth: randomBytes(16).toString('base64url') } });
+  await signInAs('p-own', { role: 'owner', club: 'mentor' });
+  assert.ok((await call('pushKey', {})).key.length > 20);
+  await call('savePushSub', { sub: sub('own') });
+  await signInAs('p-br', { role: 'branch', club: 'mentor', branch: 'other' });
+  await call('savePushSub', { sub: sub('br') });
+  await signInAs('p-anon', {});
+  assert.equal(await code(call('savePushSub', { sub: sub('x') })), 'functions/permission-denied');
+  await signOut(auth);
+  const tRef = adb.doc('tournaments/pushT');
+  await tRef.set({ ...T, meta: { ...T.meta, name: 'P' } });
+  await tRef.collection('registrations').add({ p1: 'א', p2: 'ב', category: 'c1', status: 'pending' });
+  const end = Date.now() + 10000;
+  let uids = [];
+  while (Date.now() < end && !uids.includes('p-own')) {
+    uids = (await adb.collection('pushLog').where('tId', '==', 'pushT').get()).docs.map(d => d.data().uid);
+    await new Promise(r => setTimeout(r, 200));
+  }
+  assert.ok(uids.includes('p-own'));
+  assert.ok(!uids.includes('p-br'));
+});
