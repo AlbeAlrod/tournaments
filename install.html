@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>התקנת אפליקציית הטורנירים</title>
+<link rel="manifest" href="/manifest.webmanifest"/>
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-title" content="טורנירים"/>
+<meta name="theme-color" content="#ffffff"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="styles.css?v=81"/>
+<style>
+.h { display: none !important; }
+body { font-family: Rubik, system-ui, sans-serif; background: var(--bg, #f6f3fb); color: var(--text, #1d1530); margin: 0; }
+.wrap { max-width: 440px; margin: 0 auto; padding: 28px 18px 40px; }
+.logo { display: block; max-width: 160px; max-height: 90px; margin: 0 auto 14px; }
+h1 { font-size: 24px; text-align: center; margin: 0 0 6px; }
+.lead { text-align: center; opacity: .75; margin: 0 0 22px; }
+.step { display: flex; gap: 14px; align-items: center; background: var(--surface, #fff); border-radius: 16px; padding: 14px 16px; margin-bottom: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+.num { flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--primary, #5b2d8e); color: var(--on-primary, #fff); display: grid; place-items: center; font-weight: 700; }
+.step svg { flex: none; width: 30px; height: 30px; color: #0a84ff; }
+.step b { white-space: nowrap; }
+.big { display: block; width: 100%; border: 0; border-radius: 14px; padding: 16px; font: inherit; font-size: 18px; font-weight: 700; background: var(--primary, #5b2d8e); color: var(--on-primary, #fff); cursor: pointer; margin: 8px 0 14px; }
+.ghost { display: block; width: 100%; border: 1px solid var(--border, #ddd); border-radius: 14px; padding: 13px; font: inherit; background: transparent; color: inherit; cursor: pointer; }
+.note { font-size: 13px; opacity: .7; text-align: center; margin-top: 16px; }
+.arrow { text-align: center; font-size: 34px; margin-top: 18px; animation: bob 1.2s ease-in-out infinite; }
+@keyframes bob { 50% { transform: translateY(6px); } }
+.link { direction: ltr; word-break: break-all; text-align: center; background: var(--surface, #fff); border-radius: 12px; padding: 12px; margin: 10px 0; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <img id="logo" class="logo h" alt=""/>
+  <h1>אפליקציית ניהול הטורנירים</h1>
+  <p class="lead">הרשמות, אישורים ותשלומים, עם התראה לטלפון על כל הרשמה חדשה.</p>
+
+  <!-- iPhone, in Safari -->
+  <section id="ios" class="h">
+    <div class="step"><span class="num">1</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M7 11H5v10h14V11h-2"/></svg>
+      <div>לחצו על <b>כפתור השיתוף</b> בסרגל של Safari</div></div>
+    <div class="step"><span class="num">2</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/></svg>
+      <div>גללו מטה ובחרו <b>"הוספה למסך הבית"</b></div></div>
+    <div class="step"><span class="num">3</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>
+      <div>לחצו <b>"הוספה"</b>, ופתחו את האפליקציה מהאייקון במסך הבית</div></div>
+    <div class="arrow" aria-hidden="true">⬇️</div>
+    <p class="note">כפתור השיתוף נמצא בדרך כלל בתחתית המסך (באייפד: למעלה).</p>
+  </section>
+
+  <!-- iPhone, inside WhatsApp / Chrome / another app -->
+  <section id="ios-other" class="h">
+    <div class="step"><span class="num">!</span><div>הקישור נפתח בתוך אפליקציה אחרת. כדי להתקין צריך לפתוח אותו ב-<b>Safari</b>.</div></div>
+    <button class="big" onclick="copyLink(this)">העתקת הקישור</button>
+    <p class="note">אחרי ההעתקה: פותחים את Safari, מדביקים בשורת הכתובת, ומשם ממשיכים להתקנה.<br/>בוואטסאפ אפשר גם ללחוץ על ⋯ למעלה ← "פתיחה ב-Safari".</p>
+  </section>
+
+  <!-- Android -->
+  <section id="android" class="h">
+    <button id="install-btn" class="big h" onclick="doInstall()">📲 התקנת האפליקציה</button>
+    <div id="android-manual">
+      <div class="step"><span class="num">1</span><div>לחצו על <b>⋮</b> בפינה של Chrome</div></div>
+      <div class="step"><span class="num">2</span><div>בחרו <b>"התקנת אפליקציה"</b> או <b>"הוספה למסך הבית"</b></div></div>
+    </div>
+  </section>
+
+  <!-- Computer -->
+  <section id="desktop" class="h">
+    <div class="step"><span class="num">📱</span><div>פתחו את הקישור הזה <b>בטלפון</b> כדי להתקין:</div></div>
+    <div class="link" id="the-link"></div>
+    <button class="ghost" onclick="copyLink(this)">העתקת הקישור</button>
+  </section>
+
+  <p class="note"><a href="club.html">כניסה לפאנל בלי התקנה</a></p>
+</div>
+<script type="module">
+import { db, doc, getDoc, applyTheme } from './common.js?v=77';
+import { setAppIcon, canInstall, install } from './appicon.js?v=1';
+const $ = id => document.getElementById(id);
+// Already installed and opened from the home screen: straight to the panel.
+if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) location.replace('club.html');
+const ua = navigator.userAgent;
+const ios = /iP(hone|ad|od)/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const safari = ios && /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA|WhatsApp|Instagram|FBAN|FBAV|Line/.test(ua);
+$(ios ? (safari ? 'ios' : 'ios-other') : /Android/.test(ua) ? 'android' : 'desktop').classList.remove('h');
+$('the-link').textContent = location.href;
+const showBtn = () => { if (canInstall()) { $('install-btn').classList.remove('h'); $('android-manual').classList.add('h'); } };
+addEventListener('installable', showBtn); showBtn();
+window.doInstall = async () => { if (await install()) $('install-btn').textContent = 'הותקן ✓'; };
+window.copyLink = async btn => {
+  try { await navigator.clipboard.writeText(location.href); btn.textContent = 'הקישור הועתק ✓'; }
+  catch (_) { prompt('העתיקו את הקישור:', location.href); }
+};
+// ?club=… : the club's logo on the page and as the app icon.
+const club = new URLSearchParams(location.search).get('club');
+if (club) getDoc(doc(db, 'clubs', club)).then(s => {
+  const b = s.data()?.brand || {}, logo = b.logo;
+  if (b.primary) applyTheme(b.primary, b.secondary, { hasLogo: !!logo, neutralText: b.neutralText });
+  if (logo) { $('logo').src = logo; $('logo').classList.remove('h'); setAppIcon(logo); }
+}, () => {});
+</script>
+</body>
+</html>
