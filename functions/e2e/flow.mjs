@@ -70,6 +70,8 @@ async function steps(type, ctx) {
   await panel.waitForFunction(() => document.getElementById('club-name')?.textContent === 'מנטור');
   log('panel sign-in', Date.now() - t0, 'ms');
   await panel.waitForSelector('#push-card :text("התראות")');
+  await panel.click('#tab-system');
+  await panel.waitForSelector('#mgr-status .mgr-row :text("super@test.co")');
   await panel.click('#tab-club');
   await panel.fill('#nt-name', name);
   await panel.selectOption('#nt-branch', 'tlv');

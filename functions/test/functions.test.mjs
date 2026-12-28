@@ -225,3 +225,15 @@ test('push: managers save a device; a new registration notifies the club owner a
   assert.ok(uids.includes('p-own'));
   assert.ok(!uids.includes('p-br'));
 });
+
+test('managersStatus: only the super-admin sees who installed the app and has notifications', async () => {
+  await aauth.createUser({ uid: 'p-own' }).catch(() => {});
+  await signInAs('p-own', { role: 'owner', club: 'mentor' });
+  await call('appSeen', { standalone: true });
+  assert.equal(await code(call('managersStatus', {})), 'functions/permission-denied');
+  await signInAs('sup', { role: 'super' });
+  const { managers } = await call('managersStatus', {});
+  const own = managers.find(m => m.installed && m.push);
+  assert.ok(own, JSON.stringify(managers));
+  await signOut(auth);
+});
