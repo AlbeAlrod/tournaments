@@ -104,8 +104,24 @@ h1, h2, h3, h4 { line-height: 1.25; font-weight: 700; }
 .no-t-wrap p { font-size: var(--fs-md); color: var(--text2); }
 .no-t-wrap code { background: var(--bg3); padding: 2px 8px; border-radius: 4px; font-size: var(--fs-sm);
   direction: ltr; unicode-bidi: isolate; }
+
+/* Skeleton loading: the page's shape, quietly shimmering, instead of a spinner */
+.sk { background: linear-gradient(90deg, var(--bg3) 0%, #ffffff 45%, var(--bg3) 90%); background-size: 220% 100%;
+  animation: sk-shine 1.3s ease-in-out infinite; border-radius: 10px; }
+@keyframes sk-shine { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+@media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
+.sk-line { height: 12px; margin: 10px 0; }
+.sk-title { height: 22px; width: 45%; margin: 4px 0 14px; }
+.sk-card { height: 64px; margin-bottom: 10px; }
+.sk-page { max-width: 720px; margin: 0 auto; padding: 18px 16px; }
+.sk-head { display: flex; align-items: center; gap: 12px; padding: 6px 0 18px; }
+.sk-logo { width: 52px; height: 52px; border-radius: 14px; flex: none; }
+.sk-tabs { display: flex; gap: 8px; margin-bottom: 18px; }
+.sk-tab { height: 36px; width: 84px; border-radius: 999px; }
+.sk-box { background: #fff; border-radius: 16px; padding: 18px; margin-bottom: 14px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
 /* Loading — neutral white */
-#view-loading { background: #ffffff; }
+#view-loading { background: #fafafa; }
+#view-loading .load-msg:empty { display: none; }
 #view-loading .no-t-wrap h1,
 #view-loading p { color: #333333; }
 .loader { width: 36px; height: 36px;

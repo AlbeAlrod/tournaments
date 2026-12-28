@@ -254,3 +254,16 @@ test('push: a club tournament waiting for approval notifies the super-admin only
   }
   assert.deepEqual([...new Set(uids)], ['p-sup']);
 });
+
+test('setAccent: super sets a personal color on one manager; others cannot', async () => {
+  await signInAs('p-own', { role: 'owner', club: 'mentor' });
+  assert.equal(await code(call('setAccent', { uid: 'p-own', color: '#e30613' })), 'functions/permission-denied');
+  await signInAs('sup', { role: 'super' });
+  await call('setAccent', { uid: 'p-own', color: '#e30613' });
+  assert.equal((await adb.doc('users/p-own').get()).data().accent, '#e30613');
+  assert.equal((await call('managersStatus', {})).managers.find(m => m.uid === 'p-own').accent, '#e30613');
+  assert.equal(await code(call('setAccent', { uid: 'p-own', color: 'red; x' })), 'functions/invalid-argument');
+  await call('setAccent', { uid: 'p-own', color: '' });
+  assert.equal((await adb.doc('users/p-own').get()).data().accent, undefined);
+  await signOut(auth);
+});

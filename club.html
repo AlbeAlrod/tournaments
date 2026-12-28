@@ -12,24 +12,26 @@
 <meta name="theme-color" content="#ffffff"/>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
-<link rel="stylesheet" href="styles.css?v=84"/>
+<link rel="stylesheet" href="styles.css?v=85"/>
 <style>
 .h { display: none !important; }
-.push-card { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 12px 16px; margin-bottom: 12px; }
-.push-card .muted { font-size: 13px; }
-.mgr-row { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.push-card { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  background: var(--bg2); border-radius: 16px; padding: 14px 18px; margin-bottom: 16px; box-shadow: 0 1px 2px rgba(0,0,0,.05); border-top: 0; }
+.push-card b { font-weight: 600; }
+.push-card .muted { font-size: 13px; margin-top: 2px; }
+.mgr-row { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 12px 0; border-bottom: 1px solid rgba(0,0,0,.06); }
 .mgr-row:last-child { border-bottom: 0; }
-.mgr-flags { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 13px; }
-.flag { border-radius: 999px; padding: 3px 10px; background: var(--bg3); }
+.mgr-flags { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 12px; }
+.flag { border-radius: 6px; padding: 3px 8px; background: var(--bg3); color: var(--text3); font-weight: 500; }
 .flag.on { background: var(--primary); color: var(--on-primary); }
 body { background: var(--bg); color: var(--text); font-family: 'Rubik', sans-serif; margin: 0; }
 .wrap { max-width: 760px; margin: 0 auto; padding: 16px; }
-.box { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 20px; margin-bottom: 16px; }
-.box h2 { font-size: 18px; margin: 0 0 12px; }
+.box { background: var(--bg2); border: 0; border-radius: 16px; padding: 20px; margin-bottom: 16px; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+.box h2 { font-size: 17px; font-weight: 600; margin: 0 0 12px; letter-spacing: -.01em; }
 #screen-login { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
 #screen-login .box { width: 100%; max-width: 380px; }
 .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
-.top h1 { font-size: 22px; margin: 0; }
+.top h1 { font-size: 20px; font-weight: 700; margin: 0; letter-spacing: -.01em; }
 .muted { color: var(--text3); font-size: 13px; }
 .err { color: var(--red, #c62828); font-size: 13px; margin-top: 8px; }
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -37,11 +39,14 @@ body { background: var(--bg); color: var(--text); font-family: 'Rubik', sans-ser
 @media (max-width: 560px) { .grid { grid-template-columns: 1fr; } }
 label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
 .card { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
-  padding: 12px 0; border-top: 1px solid var(--border); }
+  padding: 14px 0; border-top: 1px solid rgba(0,0,0,.06); }
 .card:first-child { border-top: none; }
 .btns { display: flex; gap: 6px; flex-wrap: wrap; }
-.mini { min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border2); background: var(--bg2);
-  color: var(--text2); font: inherit; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; text-decoration: none; }
+.mini { min-height: 36px; padding: 0 14px; border-radius: 10px; border: 1px solid rgba(0,0,0,.12); background: var(--bg2);
+  color: var(--text); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; text-decoration: none;
+  transition: background .15s, border-color .15s; }
+.mini:hover { border-color: rgba(0,0,0,.28); }
+.mini:active { transform: translateY(1px); }
 .mini.ok { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
 .row-btn { display: block; width: 100%; text-align: start; padding: 12px; margin-bottom: 6px; border: 1px solid var(--border);
   border-radius: 10px; background: var(--bg2); font: inherit; color: var(--text); cursor: pointer; }
@@ -65,6 +70,7 @@ input[type=color].form-input { padding: 4px; height: 44px; }
 .tab { padding: 10px 16px; border: none; border-bottom: 3px solid transparent; background: none; font: inherit; font-weight: 600;
   color: var(--text3); cursor: pointer; margin-bottom: -1px; }
 .tab.on { color: var(--text); border-bottom-color: var(--primary); }
+.tab { transition: color .15s; }
 .count { background: var(--primary); color: var(--on-primary); border-radius: 999px; padding: 0 7px; font-size: 12px; margin-inline-start: 4px; }
 .box-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
 .box-head h2 { margin: 0; }
@@ -85,7 +91,7 @@ input[type=color].form-input { padding: 4px; height: 44px; }
 </head>
 <body>
 
-<div id="screen-login">
+<div id="screen-login" class="h">
   <div class="box">
     <img id="lg-logo" class="h brand-logo" alt=""/>
     <h2>ניהול מועדון</h2>
@@ -99,6 +105,20 @@ input[type=color].form-input { padding: 4px; height: 44px; }
   </div>
 </div>
 
+<div id="screen-boot" class="h" aria-busy="true" aria-label="טוען">
+  <div class="wrap" aria-hidden="true">
+    <div class="top"><div class="top-id"><div class="sk sk-logo" style="width:44px;height:44px"></div>
+      <div><div class="sk sk-title" style="width:170px;margin:0 0 8px"></div><div class="sk sk-line" style="width:120px;margin:0"></div></div></div></div>
+    <div class="sk-tabs"><div class="sk sk-tab"></div><div class="sk sk-tab"></div></div>
+    <div class="box"><div class="sk sk-title"></div><div class="sk sk-card"></div><div class="sk sk-card"></div></div>
+    <div class="box"><div class="sk sk-title" style="width:30%"></div><div class="sk sk-card"></div></div>
+  </div>
+</div>
+<script>
+// Signed in before on this device: show the panel's shape at once, not the sign-in form.
+try { document.getElementById(localStorage.getItem('panelSignedIn') === '1' ? 'screen-boot' : 'screen-login').classList.remove('h'); }
+catch (_) { document.getElementById('screen-login').classList.remove('h'); }
+</script>
 <div id="screen-app" class="h">
   <div class="wrap">
     <div class="top">
@@ -106,7 +126,7 @@ input[type=color].form-input { padding: 4px; height: 44px; }
         <div><h1>ניהול טורנירים</h1><div class="muted" id="who"></div></div></div>
       <button class="mini" onclick="logout()">יציאה</button>
     </div>
-    <div class="card push-card" id="push-card"></div>
+    <div class="push-card" id="push-card"></div>
 
     <div class="tabs h" id="tabs" role="tablist">
       <button class="tab on" id="tab-club" role="tab" onclick="showTab('club')">ניהול מועדון</button>
@@ -117,12 +137,12 @@ input[type=color].form-input { padding: 4px; height: 44px; }
     <div id="sec-system" class="h">
       <div class="box">
         <h2>טורנירים שממתינים לאישור</h2>
-        <div id="pending-list"></div>
+        <div id="pending-list"><div class="sk sk-card"></div></div>
       </div>
       <div class="box">
         <h2>מנהלים ואפליקציה</h2>
         <p class="muted">מי התקין את האפליקציה, מי הפעיל התראות, ומתי נכנס לאחרונה.</p>
-        <div id="mgr-status"><p class="muted">טוען…</p></div>
+        <div id="mgr-status"><div class="sk sk-card"></div><div class="sk sk-card"></div></div>
       </div>
       <div class="box">
         <h2>מועדון חדש</h2>
@@ -213,6 +233,6 @@ input[type=color].form-input { padding: 4px; height: 44px; }
 </div>
 
 <div class="toast h" id="toast" role="status"></div>
-<script type="module" src="club.js?v=21"></script>
+<script type="module" src="club.js?v=23"></script>
 </body>
 </html>

@@ -4,7 +4,7 @@ import {
   collection, addDoc, getDocs, updateDoc, deleteDoc, query, orderBy, FieldPath, runTransaction, deleteField, writeBatch
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 import { pickImage, attachDropZone } from "./uploader.js?v=73";
-import { t, initLang, setLang, getLang, applyStatic, fmtDate, tRound, tSlot } from './i18n.js?v=87';
+import { t, initLang, setLang, getLang, applyStatic, fmtDate, tRound, tSlot } from './i18n.js?v=88';
 // Same Firebase config as below, so common.js's initializeApp returns this app (no duplicate).
 import { onColor, applyBrandFonts, EMU } from './common.js?v=78';
 import { buildDE, deDeps, resolveDE } from './core/de.js?v=1';
@@ -244,7 +244,8 @@ async function loadTournament() {
   try { snap = await getDoc(TREF); }
   catch(e) {
     console.error('Load error', e);
-    const p = document.querySelector('#view-loading p');
+    const p = document.querySelector('#view-loading .load-msg');
+    document.querySelector('#view-loading .sk-page')?.remove();
     if (p) {
       p.textContent = t('sync.loadFailed');
       const b = document.createElement('button');
@@ -1419,7 +1420,7 @@ function renderRegistrations() {
         ${r.about ? `<div class="reg-meta lv-lines">${levelLine(r, 1)}${levelLine(r, 2)}</div>` : ''}
         ${secure && !cardHold && r.status === 'approved' ? `<div class="reg-meta d-pay-players">${[1, 2].map(n => `<span class="d-pay-player">
           <label class="d-paid-toggle"><input type="checkbox" ${r[`paid${n}`] || (r.paid && r[`paid${n}`] === undefined) ? 'checked' : ''} aria-label="${escH(t('admin.paidFor', { pair: r[`p${n}`] }))}" onchange="setRegPaid('${r.id}',this.checked,${n})"/> ${escH(r[`p${n}`])}</label>
-          ${r[`receiptAt${n}`] && !r[`paid${n}`] ? `<button type="button" class="reg-btn" onclick="showReceipt('${escH(r.id)}',${n})">🧾 ${t('admin.viewReceipt')}</button>` : ''}</span>`).join('')}</div>` : ''}
+          ${r[`receiptAt${n}`] && !r[`paid${n}`] ? `<button type="button" class="reg-btn" onclick="showReceipt('${escH(r.id)}',${n})">${t('admin.viewReceipt')}</button>` : ''}</span>`).join('')}</div>` : ''}
         ${cardHold && !r.paid ? `<div class="reg-meta${r.payError ? ' d-overdue' : ''}">${
           r.payError ? t('admin.cardError', { code: r.payError }) : t(r.holdAt ? 'admin.cardHeld' : 'admin.noCard')}</div>` : ''}
         ${missingSignHTML(r, false)}

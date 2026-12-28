@@ -107,7 +107,7 @@ export const managersStatus = onCall({ region }, async req => {
   const signIn = Object.fromEntries(auth.map(u => [u.uid, Date.parse(u.metadata.lastSignInTime || '') || 0]));
   const ms = v => v?.toMillis?.() || 0;
   return { managers: users.docs.map(d => { const u = d.data(); return {
-    email: u.email || '', role: u.role || '', club: u.club || '', branch: u.branch || '',
+    uid: d.id, accent: u.accent || '', email: u.email || '', role: u.role || '', club: u.club || '', branch: u.branch || '',
     installed: ms(u.installedAt), lastSeen: Math.max(ms(u.lastSeen), signIn[d.id] || 0), push: pushes[d.id] || 0 }; }) };
 });
 
@@ -118,4 +118,13 @@ export const pushOnTournamentCreated = onDocumentCreated({ document: 'tournament
   const club = (await getFirestore().doc(`clubs/${t.clubId}`).get()).data();
   await notify(t, ev.params.tId, 'טורניר חדש ממתין לאישור', `${t.meta?.name || ''} · ${club?.name || t.clubId}`,
     { onlySuper: true, url: `${SITE_URL.value().replace(/\/$/, '')}/club.html` });
+});
+
+// Super-admin: a personal accent color for one manager (shown only to them), '' to clear.
+export const setAccent = onCall({ region }, async req => {
+  if (req.auth?.token?.role !== 'super') fail('permission-denied', 'super-only');
+  const { uid, color } = req.data || {};
+  if (typeof uid !== 'string' || !uid || (color && !/^#[0-9a-f]{6}$/i.test(color))) fail('invalid-argument', 'input');
+  await getFirestore().doc(`users/${uid}`).set({ accent: color || FieldValue.delete() }, { merge: true });
+  return { ok: true };
 });
