@@ -249,7 +249,8 @@ export function applyTheme(primary, secondary, opts = {}) {
 // through to the next family that has it. Empty = the site default (Rubik).
 export function applyBrandFonts(fonts) {
   const list = (Array.isArray(fonts) ? fonts : []).filter(f => /^[A-Za-z ]{2,40}$/.test(f));
-  document.body.style.fontFamily = list.length ? list.map(f => `'${f}'`).join(',') + ', system-ui, sans-serif' : '';
+  // The club's font is kept for its name and titles (--brand-font); the UI itself stays in the system font.
+  document.documentElement.style.setProperty('--brand-font', list.length ? list.map(f => `'${f}'`).join(',') + ', var(--font-ui)' : '');
   if (!list.length || document.getElementById('brand-fonts')) return;
   const l = document.createElement('link');
   l.id = 'brand-fonts'; l.rel = 'stylesheet';
