@@ -1019,7 +1019,7 @@ function registerAnother() {
 let regErrors = {};
 // ── "About you" (secure tournaments): where each player trains and at what level, so the
 // organizer can tell whether the category fits. Kept with the private contact (managers only).
-const LEVELS = ['A', 'B', 'C', 'D', 'מתחילים'];
+const LEVELS = ['A', 'B', 'C', 'D', 'E', 'ליגה'];
 const levelState = { 1: {}, 2: {} };
 function renderLevelForm() {
   const box = document.getElementById('frm-level');
