@@ -4,7 +4,7 @@ import {
   collection, addDoc, getDocs, updateDoc, deleteDoc, query, orderBy, FieldPath, runTransaction, deleteField, writeBatch
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 import { pickImage, attachDropZone } from "./uploader.js?v=73";
-import { t, initLang, setLang, getLang, applyStatic, fmtDate, tRound, tSlot } from './i18n.js?v=86';
+import { t, initLang, setLang, getLang, applyStatic, fmtDate, tRound, tSlot } from './i18n.js?v=87';
 // Same Firebase config as below, so common.js's initializeApp returns this app (no duplicate).
 import { onColor, applyBrandFonts, EMU } from './common.js?v=78';
 import { buildDE, deDeps, resolveDE } from './core/de.js?v=1';
@@ -50,7 +50,7 @@ const tId = new URLSearchParams(location.search).get('t');
 const DEF_PRIMARY = '#e5ce0d';
 let meta = { name:'', logoUrl:'', primaryColor:DEF_PRIMARY, secondaryColor:'#000000',
   paymentLink:'', paymentLinkLabel:'', paymentLink2:'', paymentLink2Label:'',
-  regNote:'', sponsorLogos: [],
+  regNote:'', rules:'', sponsorLogos: [],
   eventDate:'', venue:'', price:'',   // optional tournament info card (Register + Schedule)
   groupColors: [],   // [gi0,gi1,gi2,gi3] — empty = primary
   bgColor: '',       // override body background — empty = auto from primary
@@ -1088,7 +1088,7 @@ const levelLine = (r, n) => { const a = r.about?.[n - 1]; if (!a) return '';
   const where = a.w === 'club' ? (clubName || t('lvl.ourClub')) : a.w === 'other' ? a.club : t('lvl.noneShort');
   return `<div class="lv-line"><b>${escH(r[`p${n}`])}</b>: ${escH(where)} · ${t('lvl.level')} ${escH(a.level)}${a.why ? ` · <i>"${escH(a.why)}"</i>` : ''}</div>`; };
 
-const REG_FIELDS = { p1: 'frm-p1', p2: 'frm-p2', phone: 'frm-phone', email: 'frm-email', email2: 'frm-email2', level: 'frm-level', cat: 'frm-cat-wrap' };
+const REG_FIELDS = { p1: 'frm-p1', p2: 'frm-p2', phone: 'frm-phone', email: 'frm-email', email2: 'frm-email2', level: 'frm-level', cat: 'frm-cat-wrap', rules: 'frm-rules' };
 function renderRegErrors() {
   Object.entries(REG_FIELDS).forEach(([k, id]) => {
     const msg = regErrors[k] ? regErrors[k]() : '';
@@ -1119,6 +1119,7 @@ async function submitRegistration() {
     email2: secure && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email2) ? () => t('errors.emailInvalid') : null,
     cat: catId ? null : () => t('errors.catRequired'),
     level: levelError() ? () => levelError() : null,
+    rules: String(meta.rules || '').trim() && !document.getElementById('frm-rules')?.checked ? () => t('reg.rulesMissing') : null,
   };
   if (!regErrors.p1 && !regErrors.p2 && normName(p1) === normName(p2)) regErrors.p2 = () => t('errors.sameNames');
   if (!Object.values(regErrors).some(Boolean)) {
@@ -1162,6 +1163,7 @@ async function submitRegistration() {
     document.getElementById('frm-email').value = '';
     document.getElementById('frm-email2').value = '';
     levelState[1] = {}; levelState[2] = {}; renderLevelForm();
+    const rb = document.getElementById('frm-rules'); if (rb) rb.checked = false;
     if (categories.length !== 1)
       document.querySelectorAll('#frm-cat-wrap .cat-pill').forEach(b => { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); });
     unlock();
@@ -1534,7 +1536,8 @@ function renderInfoCards() {
 }
 
 // regNote (small markdown subset) → HTML. Escapes first; the first heading becomes the <summary>.
-function mdNote(src, fallback) {
+// fixed: the summary is always `fallback` (תקנון) and every line goes in the body.
+function mdNote(src, fallback, fixed = false) {
   const inl = s => s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|\s)\*(\S(?:.*?\S)?)\*(?![^\s.,;:!?)])/g, '$1<strong>$2</strong>')
     .replace(/https?:\/\/[^\s<]+?(?=[.,;:!?)]*(?:\s|<|$))/g, u => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
@@ -1546,7 +1549,7 @@ function mdNote(src, fallback) {
   };
   const lines = escH(src).split(/\r?\n/);
   const first = lines.findIndex(l => l.trim());
-  if (first >= 0) summary = inl(lines.splice(first, 1)[0].replace(/^\s*(?:#{1,3}|[-•*]|\d+[.)])\s+/, '').trim());
+  if (first >= 0 && !fixed) summary = inl(lines.splice(first, 1)[0].replace(/^\s*(?:#{1,3}|[-•*]|\d+[.)])\s+/, '').trim());
   lines.forEach(line => {
     const h = line.match(/^\s*(#{1,3})\s+(.*)$/), li = line.match(/^\s*(?:([-•*])|\d+[.)])\s+(.*)$/);
     if (h) {
@@ -1562,13 +1565,15 @@ function mdNote(src, fallback) {
     } else flush();
   });
   flush();
+  // Nothing beyond the first line: show it as text, with nothing to open.
+  if (!out) return summary ? `<div class="note-plain" dir="auto">${summary}</div>` : '';
   return `<details dir="auto"><summary><span>${summary || escH(fallback)}</span></summary>${out}</details>`;
 }
-function previewRegNote(ta) {
+function previewRegNote(ta, rules = false) {
   const prev = ta?.nextElementSibling;
   if (!prev) return;
   prev.classList.toggle('h', !ta.value.trim());
-  prev.innerHTML = mdNote(ta.value, t('reg.rulesSummary')).replace('<details', '<details open');
+  prev.innerHTML = mdNote(ta.value, t(rules ? 'reg.rules' : 'reg.rulesSummary'), rules).replace('<details', '<details open');
 }
 window.previewRegNote = previewRegNote;
 
@@ -1615,8 +1620,17 @@ function renderRegisterPage() {
     const has = !!String(meta.regNote || '').trim(), open = noteEl.querySelector('details')?.open;
     noteEl.className = 'reg-note md' + (has ? '' : ' h');
     noteEl.innerHTML = has ? mdNote(meta.regNote, t('reg.rulesSummary')) : '';
-    if (open && has) noteEl.querySelector('details').open = true;
+    if (open && has) noteEl.querySelector('details')?.setAttribute('open', '');
   }
+  // תקנון: its own fold above the form, and a box to accept it. Hidden when empty.
+  const rulesEl = document.getElementById('reg-rules'), hasRules = !!String(meta.rules || '').trim();
+  if (rulesEl) {
+    const open = rulesEl.querySelector('details')?.open;
+    rulesEl.className = 'reg-note md' + (hasRules ? '' : ' h');
+    rulesEl.innerHTML = hasRules ? mdNote(meta.rules, t('reg.rules'), true) : '';
+    if (open && hasRules) rulesEl.querySelector('details')?.setAttribute('open', '');
+  }
+  document.getElementById('frm-rules-row')?.classList.toggle('h', !hasRules);
   // Club tournament: how registration works (approval, then a limited time to pay).
   const how = document.getElementById('reg-how');
   if (how) {
@@ -4325,6 +4339,16 @@ function renderSettings() {
         placeholder="${t('settings.regNotePh')}">${escH(meta.regNote)}</textarea>
       <div class="reg-note md reg-note-preview"></div>
     </div>
+    <div class="sett-row" style="flex-direction:column;align-items:stretch;padding-top:16px">
+      <div class="sett-label">
+        <span class="sett-name">${t('settings.rules')}</span>
+        <span class="sett-desc">${t('settings.rulesDesc')} ${t('settings.regNoteHelp')}</span>
+      </div>
+      <textarea class="text-inp reg-note-editor" dir="auto" aria-label="${t('settings.rules')}" style="min-height:140px"
+        oninput="previewRegNote(this,true)" onchange="updateMeta('rules',this.value)"
+        placeholder="${t('settings.rulesPh')}">${escH(meta.rules)}</textarea>
+      <div class="reg-note md reg-note-preview"></div>
+    </div>
 ${secure ? '' : infoRow}
     <div class="sett-row" style="align-items:flex-start;padding-top:16px">
       <div class="sett-label">
@@ -4648,7 +4672,7 @@ function updateMeta(key, val) {
   if (['paymentLink','paymentLinkLabel','paymentLink2','paymentLink2Label'].includes(key)) {
     renderRegisterPage(); renderParticipants();
   }
-  if (key === 'regNote') renderRegisterPage();
+  if (key === 'regNote' || key === 'rules') renderRegisterPage();
   if (key === 'waiver') { renderRegisterPage(); renderRegistrations(); renderSettings(); }
   if (['eventDate','venue','price'].includes(key)) renderInfoCards();
   if (key === 'sport') renderAll();
