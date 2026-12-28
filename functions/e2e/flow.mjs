@@ -94,6 +94,7 @@ async function steps(type, ctx) {
   await player.fill('#frm-p2', 'רון');
   await player.fill('#frm-phone', '0541112222');
   await player.fill('#frm-email', 'p@test.co');
+  await player.fill('#frm-email2', 'q@test.co');
   if (await player.locator('#frm-cat-wrap .cat-pill >> nth=0').isVisible()) await player.click('#frm-cat-wrap .cat-pill >> nth=0');
   await player.click('#frm-submit');
   await player.waitForSelector('#reg-receipt :text("ספאם")');
@@ -124,9 +125,13 @@ async function steps(type, ctx) {
   await mgr.click('button:has-text("צפייה")');
   await mgr.waitForSelector('body > div img[src^="data:image/jpeg"]');
   await mgr.click('body > div img[src^="data:image/jpeg"]');
-  await mgr.check('.d-paid-toggle input');
+  // Each player pays for themself: one tick tells that player; both make the pair paid.
+  await mgr.check('.d-pay-players .d-paid-toggle input >> nth=0');
+  await until(async () => (await mailKinds(tId)).includes('paidOne'), 'paidOne mail');
+  assert.equal((await adb.doc(`tournaments/${tId}/registrations/${regId}`).get()).data().paid, false);
+  await mgr.check('.d-pay-players .d-paid-toggle input >> nth=1');
   await until(async () => (await adb.doc(`tournaments/${tId}/registrations/${regId}`).get()).data().paid === true, 'paid');
-  await until(async () => (await mailKinds(tId)).includes('paid'), 'paid mail');
+  await until(async () => (await mailKinds(tId)).filter(k => k === 'paid').length === 2, 'paid mail to both');
 
   // ── Tournament day: build pools from approved pairs, start, enter a score ──
   const tRef = adb.doc(`tournaments/${tId}`);

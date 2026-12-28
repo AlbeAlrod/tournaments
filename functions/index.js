@@ -169,7 +169,9 @@ export const registerPair = onCall({ secrets: [HYP] }, async req => {
   const p1 = str(req.data?.p1, 30), p2 = str(req.data?.p2, 30);
   const phone = normPhone(req.data?.phone);
   const email = str(req.data?.email, 200).toLowerCase();
-  if (!p1 || !p2 || !phone || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) fail('invalid-argument', 'input');
+  const email2 = str(req.data?.email2, 200).toLowerCase();   // each player pays for themself: both get the link
+  const isMail = e => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e);
+  if (!p1 || !p2 || !phone || !isMail(email) || (email2 && !isMail(email2))) fail('invalid-argument', 'input');
   await rateLimit(`reg:${req.rawRequest.ip}`, 20, 3600);
   const t = await secureTournament(tId);
   if (t.approval !== 'approved' || !t.meta?.regOpen || t.meta?.phase !== 'registration') fail('failed-precondition', 'closed');
@@ -188,9 +190,9 @@ export const registerPair = onCall({ secrets: [HYP] }, async req => {
     const taken = cap ? (await tx.get(tRef.collection('registrations')
       .where('category', '==', category).where('status', '==', 'approved'))).size : 0;
     const status = cap && taken >= cap ? 'waitlist' : 'pending';
-    tx.create(regRef, { p1, p2, category, status, paid: false, createdAt: FieldValue.serverTimestamp(),
+    tx.create(regRef, { p1, p2, category, status, paid: false, paid1: false, paid2: false, createdAt: FieldValue.serverTimestamp(),
       ...(status === 'waitlist' && { waitAt: Date.now() }) });
-    tx.create(regRef.collection('private').doc('contact'), { phone, email });
+    tx.create(regRef.collection('private').doc('contact'), { phone, email, ...(email2 && { email2 }) });
     tx.set(idxRef, { [phone]: [...mine, { id: regRef.id, category }] }, { merge: true });
     return status;
   });
@@ -214,9 +216,10 @@ export const hypPayLink = onCall({ secrets: [HYP] }, async req => {
   return { payUrl: await hypPage(t, tId, regId, { p1: reg.p1, p2: reg.p2, phone, email }) };
 });
 
-// A pair sends a screenshot of its payment; the manager checks it and marks the pair paid.
+// A player sends a screenshot of their own payment; the manager checks it and marks that player paid.
 export const uploadReceipt = onCall(async req => {
   const { tId, regId, image } = req.data || {};
+  const n = req.data?.player === 2 ? 2 : 1;
   const phone = normPhone(req.data?.phone);
   if (!phone || !str(regId, 100)) fail('invalid-argument', 'input');
   if (typeof image !== 'string' || image.length > 900000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image)) fail('invalid-argument', 'image');
@@ -226,9 +229,9 @@ export const uploadReceipt = onCall(async req => {
   if (!mine.some(r => r.id === regId)) fail('permission-denied', 'not-yours');
   const ref = db.doc(`tournaments/${tId}/registrations/${regId}`);
   const reg = (await ref.get()).data();
-  if (!reg || reg.paid || !['pending', 'approved'].includes(reg.status)) fail('failed-precondition', 'no-pay-step');
-  await ref.collection('private').doc('receipt').set({ image, at: Date.now() });
-  await ref.update({ receiptAt: Date.now() });
+  if (!reg || reg.paid || reg[`paid${n}`] || !['pending', 'approved'].includes(reg.status)) fail('failed-precondition', 'no-pay-step');
+  await ref.collection('private').doc(`receipt${n}`).set({ image, at: Date.now() });
+  await ref.update({ [`receiptAt${n}`]: Date.now() });
   return { ok: true };
 });
 

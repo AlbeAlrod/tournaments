@@ -1189,3 +1189,7 @@ body:lang(he) { letter-spacing: 0; }
 .link-btn { background: none; border: none; color: var(--primary-text, var(--primary)); font: inherit; font-size: 13px; cursor: pointer; padding: 6px 0 0; }
 
 .reg-how-list { margin: 6px 0 8px; padding-inline-start: 20px; line-height: 1.6; }
+
+/* Each player pays for themself */
+.d-pay-players { display: flex; gap: 16px; flex-wrap: wrap; }
+.d-pay-player { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px; }

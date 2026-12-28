@@ -49,20 +49,25 @@ const payLink = t => /^https?:\/\//i.test(t.meta?.paymentLink || '') ? t.meta.pa
   : t.meta?.paymentLink ? 'https://' + t.meta.paymentLink : '';
 
 // What a registration change means for the pair: [kind, subject, lines, cta] or null.
-export function regMessage(kind, t, r, tId) {
+export function regMessage(kind, t, r, tId, n = 0) {
   const pair = `<b>${esc(r.p1)}</b> ו<b>${esc(r.p2)}</b>`;
   const cat = esc((t.categories || []).find(c => c.id === r.category)?.name || '');
   const view = { url: tLink(tId), label: 'לדף הטורניר' };
   const pay = payLink(t) ? { url: payLink(t), label: 'לתשלום' } : view;
   const by = r.payDeadline ? ` עד <b>${esc(fmtWhen(r.payDeadline))}</b>` : '';
-  const shot = `אחרי התשלום, העלו צילום מסך של אישור התשלום ב<a href="${esc(tLink(tId))}">דף הטורניר</a> (תחת "ההרשמות שלכם").`;
+  // Each player pays only their own share, and uploads their own screenshot.
+  const me = n === 2 ? r.p2 : n === 1 ? r.p1 : '';
+  const price = String(t.meta?.price ?? '').trim();
+  const share = `כל שחקן משלם על עצמו${me ? `: ${esc(me)}, הסכום שלך` : ', הסכום לשחקן'}${price ? ` הוא <b>${esc(price)}</b>` : ' מופיע בדף התשלום'}.`;
+  const shot = `אחרי התשלום, ${me ? 'העלו' : 'כל אחד מעלה'} צילום מסך של אישור התשלום ב<a href="${esc(tLink(tId))}">דף הטורניר</a> (תחת "ההרשמות שלכם").`;
   switch (kind) {
     case 'received': return ['קיבלנו את ההרשמה', [`ההרשמה של ${pair} לקטגוריה ${cat} התקבלה.`, 'היא ממתינה לאישור המנהל, ונעדכן אתכם כאן במייל. אין צורך לשלם עדיין.'], view];
     case 'waitlist': return ['נרשמתם לרשימת ההמתנה', [`הקטגוריה ${cat} מלאה, ולכן ${pair} ברשימת ההמתנה.`, 'אם יתפנה מקום נעדכן אתכם, ורק אז תתבקשו לשלם.'], view];
-    case 'approved': return ['אושרתם לטורניר', [`ההרשמה של ${pair} לקטגוריה ${cat} אושרה.`, `כדי לשמור על המקום יש לשלם${by}. אחרי המועד המקום עשוי לעבור לזוג הבא בתור.`, shot], pay];
-    case 'promoted': return ['התפנה מקום ואושרתם', [`התפנה מקום בקטגוריה ${cat}, ו${pair} אושרו!`, `כדי לשמור על המקום יש לשלם${by}.`, shot], pay];
+    case 'approved': return ['אושרתם לטורניר', [`ההרשמה של ${pair} לקטגוריה ${cat} אושרה.`, `כדי לשמור על המקום יש לשלם${by}. אחרי המועד המקום עשוי לעבור לזוג הבא בתור.`, share, shot], pay];
+    case 'promoted': return ['התפנה מקום ואושרתם', [`התפנה מקום בקטגוריה ${cat}, ו${pair} אושרו!`, `כדי לשמור על המקום יש לשלם${by}.`, share, shot], pay];
     case 'backToWait': return ['עברתם לרשימת ההמתנה', [`ההרשמה של ${pair} עברה לרשימת ההמתנה בקטגוריה ${cat}.`, 'אם שילמתם ויש טעות, ענו למייל הזה או פנו למארגנים.'], view];
     case 'rejected': return ['ההרשמה לא אושרה', [`לצערנו ההרשמה של ${pair} לקטגוריה ${cat} לא אושרה.`, 'לשאלות אפשר לפנות למארגנים.'], view];
+    case 'paidOne': return ['התשלום שלך התקבל', [`התשלום של ${esc(n === 2 ? r.p2 : r.p1)} התקבל. תודה!`, `נשאר רק שגם ${esc(n === 2 ? r.p1 : r.p2)} ישלם/תשלם, ואז אתם רשומים לטורניר.`], view];
     case 'paid': return ['התשלום התקבל, אתם רשומים', [`התשלום של ${pair} התקבל, ואתם רשומים לטורניר בקטגוריה ${cat}.`, 'נתראה במגרש!'], view];
     default: return null;
   }
@@ -79,18 +84,32 @@ export function regEvent(before, after) {
   return !before.paid && after.paid ? 'paid' : null;
 }
 
+// Who gets it: [kind, player] pairs. Player 0 = both. Each player pays for themself, so a single player's
+// payment is told to that player only; the pair is told once both have paid.
+export function regMails(before, after) {
+  const kind = regEvent(before, after);
+  if (kind) return [[kind, 0]];
+  return [1, 2].filter(n => before && !before[`paid${n}`] && after[`paid${n}`]).map(n => ['paidOne', n]);
+}
+
 async function mailForRegistration(ev, before, after) {
-  const kind = after && regEvent(before, after);
-  if (!kind) return;
+  const mails = after ? regMails(before, after) : [];
+  if (!mails.length) return;
   const { tId, rId } = ev.params;
   const db = getFirestore();
   const t = (await db.doc(`tournaments/${tId}`).get()).data();
   if (t?.secure !== true) return;
-  const email = (await db.doc(`tournaments/${tId}/registrations/${rId}/private/contact`).get()).data()?.email;
-  if (!email) return;
+  const c = (await db.doc(`tournaments/${tId}/registrations/${rId}/private/contact`).get()).data() || {};
   const club = (await db.doc(`clubs/${t.clubId}`).get()).data();
-  const [subject, lines, cta] = regMessage(kind, t, after, tId);
-  await sendMail(email, `${subject} · ${t.meta?.name || ''}`, mailHtml(t, club, lines, cta), { kind, tId, rId });
+  for (const [kind, who] of mails) {
+    // No second address (older registrations): player 1's address gets player 2's mail too.
+    const to = [...new Set((who === 0 ? [[1, c.email], [2, c.email2]] : [[who, who === 2 ? c.email2 || c.email : c.email]])
+      .filter(([, e]) => e).map(([n, e]) => JSON.stringify([e, c.email2 ? n : 0])))].map(JSON.parse);
+    for (const [email, n] of to) {
+      const [subject, lines, cta] = regMessage(kind, t, after, tId, n || who);
+      await sendMail(email, `${subject} · ${t.meta?.name || ''}`, mailHtml(t, club, lines, cta), { kind, tId, rId, player: n || who });
+    }
+  }
 }
 
 // Same region as index.js (its setGlobalOptions runs after this module is loaded).

@@ -4,7 +4,7 @@ import {
   collection, addDoc, getDocs, updateDoc, deleteDoc, query, orderBy, FieldPath, runTransaction, deleteField, writeBatch
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 import { pickImage, attachDropZone } from "./uploader.js?v=73";
-import { t, initLang, setLang, getLang, applyStatic, fmtDate, tRound, tSlot } from './i18n.js?v=83';
+import { t, initLang, setLang, getLang, applyStatic, fmtDate, tRound, tSlot } from './i18n.js?v=84';
 // Same Firebase config as below, so common.js's initializeApp returns this app (no duplicate).
 import { onColor, applyBrandFonts, EMU } from './common.js?v=77';
 import { buildDE, deDeps, resolveDE } from './core/de.js?v=1';
@@ -806,7 +806,7 @@ async function enterCard(regId) {
 }
 
 // Screenshot of the payment → small JPEG (it is kept in a Firestore doc, max ~1MB).
-async function uploadReceipt(regId, inp) {
+async function uploadReceipt(regId, player, inp) {
   const file = inp.files?.[0];
   inp.value = '';
   if (!file) return;
@@ -822,14 +822,14 @@ async function uploadReceipt(regId, inp) {
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
     let image, q = 0.8;
     do { image = c.toDataURL('image/jpeg', q); q -= 0.15; } while (image.length > 850000 && q > 0.2);
-    await callFn('uploadReceipt', { tId, regId, phone, image });
+    await callFn('uploadReceipt', { tId, regId, phone, image, player });
     try { localStorage.setItem(PHONE_KEY(regId), phone); } catch(_) {}
     toast(t('reg.receiptOk'));
   } catch(e) { toast(t(e?.message === 'not-yours' ? 'reg.receiptPhone' : 'reg.receiptFailed')); }
 }
-async function showReceipt(regId) {
+async function showReceipt(regId, n) {
   try {
-    const d = (await getDoc(doc(REGS_REF, regId, 'private', 'receipt'))).data();
+    const d = (await getDoc(doc(REGS_REF, regId, 'private', n ? `receipt${n}` : 'receipt'))).data();
     if (!d?.image) return toast(t('admin.noReceipt'));
     const o = document.createElement('div');
     o.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;cursor:zoom-out;padding:16px';
@@ -950,9 +950,10 @@ function renderMyReg() {
         ${r.status === 'waitlist' ? `<div class="d-muted">${t('reg.waitPos', { n: waitlistOf(r.category).indexOf(r) + 1 })}</div>` : ''}
         ${secure && r.status === 'approved' && !r.paid && r.payDeadline && !cardHold ? `<div class="d-muted">${t('reg.payBy', { at: fmtDeadline(r.payDeadline) })}</div>` : ''}
         ${cardHold && r.holdAt && !r.paid ? `<div class="d-muted">${t('reg.cardHeld')}</div>` : ''}
-        ${secure && !cardHold && r.status === 'approved' && !r.paid ? `${r.receiptAt ? `<div class="d-muted">${t('reg.receiptSent')}</div>` : ''}
-          <label class="reg-btn${r.receiptAt ? '' : ' approve'}">${t(r.receiptAt ? 'reg.receiptAgain' : 'reg.receiptUpload')}
-            <input type="file" accept="image/*" hidden onchange="uploadReceipt('${escH(r.id)}',this)"/></label>` : ''}
+        ${secure && !cardHold && r.status === 'approved' && !r.paid ? [1, 2].map(n => `<div class="d-pay-player">
+          <b>${escH(r[`p${n}`])}</b>: ${r[`paid${n}`] ? `<span class="paid-badge">${t('reg.paidBadge')}</span>`
+            : `${r[`receiptAt${n}`] ? `<span class="d-muted">${t('reg.receiptSent')}</span> ` : ''}<label class="reg-btn${r[`receiptAt${n}`] ? '' : ' approve'}">${t(r[`receiptAt${n}`] ? 'reg.receiptAgain' : 'reg.receiptUpload')}
+            <input type="file" accept="image/*" hidden onchange="uploadReceipt('${escH(r.id)}',${n},this)"/></label>`}</div>`).join('') : ''}
         ${cardHold && !r.holdAt && !r.paid && ['pending', 'approved'].includes(r.status)
           ? `<button type="button" class="reg-btn approve" onclick="enterCard('${escH(r.id)}')">${t('reg.enterCard')}</button>` : ''}
         ${missingSignHTML(r, true)}
@@ -1016,7 +1017,7 @@ function registerAnother() {
 // Registration errors, per field: {p1, p2, phone, cat, form} → () => message.
 // Kept as functions so a language switch re-renders them in the new language.
 let regErrors = {};
-const REG_FIELDS = { p1: 'frm-p1', p2: 'frm-p2', phone: 'frm-phone', email: 'frm-email', cat: 'frm-cat-wrap' };
+const REG_FIELDS = { p1: 'frm-p1', p2: 'frm-p2', phone: 'frm-phone', email: 'frm-email', email2: 'frm-email2', cat: 'frm-cat-wrap' };
 function renderRegErrors() {
   Object.entries(REG_FIELDS).forEach(([k, id]) => {
     const msg = regErrors[k] ? regErrors[k]() : '';
@@ -1034,6 +1035,7 @@ async function submitRegistration() {
   const p2   = cleanName(document.getElementById('frm-p2').value);
   const phoneRaw = document.getElementById('frm-phone').value.trim();
   const email = document.getElementById('frm-email').value.trim();
+  const email2 = document.getElementById('frm-email2')?.value.trim() || '';
   const catId = document.querySelector('#frm-cat-wrap .cat-pill.on')?.dataset.value || '';
   const ok  = document.getElementById('frm-ok');
   ok.classList.add('h');
@@ -1043,6 +1045,7 @@ async function submitRegistration() {
     p2: nameError(p2, 'common.player2'),
     phone: !phoneRaw ? () => t('errors.phoneRequired') : !phone ? () => t('errors.phoneInvalid') : null,
     email: secure && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ? () => t('errors.emailInvalid') : null,
+    email2: secure && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email2) ? () => t('errors.emailInvalid') : null,
     cat: catId ? null : () => t('errors.catRequired'),
   };
   if (!regErrors.p1 && !regErrors.p2 && normName(p1) === normName(p2)) regErrors.p2 = () => t('errors.sameNames');
@@ -1067,7 +1070,7 @@ async function submitRegistration() {
   const unlock = () => { if (btn) { btn.disabled = false; btn.textContent = btnTxt; } };
   try {
     let ref;
-    if (secure) ref = await callFn('registerPair', { tId, p1, p2, phone, email, category: catId });
+    if (secure) ref = await callFn('registerPair', { tId, p1, p2, phone, email, email2, category: catId });
     else {
       ref = doc(REGS_REF);
       const b = writeBatch(db);
@@ -1084,6 +1087,7 @@ async function submitRegistration() {
     document.getElementById('frm-p2').value = '';
     document.getElementById('frm-phone').value = '';
     document.getElementById('frm-email').value = '';
+    document.getElementById('frm-email2').value = '';
     if (categories.length !== 1)
       document.querySelectorAll('#frm-cat-wrap .cat-pill').forEach(b => { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); });
     unlock();
@@ -1168,7 +1172,9 @@ const seatsTaken = catId => registrations.filter(r => r.status === 'approved' &&
 const catFull = catId => capOf(catId) > 0 && seatsTaken(catId) >= capOf(catId);
 const waitOrder = r => r.waitAt || (r.createdAt?.seconds ?? 9e12) * 1000;
 const waitlistOf = catId => registrations.filter(r => r.status === 'waitlist' && r.category === catId).sort((a, b) => waitOrder(a) - waitOrder(b));
-const overdue = r => secure && r.status === 'approved' && !r.paid && !r.receiptAt && r.payDeadline && r.payDeadline < Date.now();
+// Overdue: some player has neither paid nor sent a screenshot.
+const overdue = r => secure && r.status === 'approved' && !r.paid && !r.receiptAt
+  && [1, 2].some(n => !r[`paid${n}`] && !r[`receiptAt${n}`]) && r.payDeadline && r.payDeadline < Date.now();
 function statusFields(status) {
   if (!secure) return { status };
   if (status === 'approved') return { status, approvedAt: Date.now(), payDeadline: Date.now() + (Number(meta.payDeadlineHours) || 24) * 3600e3 };
@@ -1203,14 +1209,20 @@ async function softRemoveReg(catId, name) {
   } catch(e) { console.error('Could not update registration status', e); }
 }
 
-async function setRegPaid(id, paid) {
+// n = 1/2: one player of a secure pair (each pays for themself); the pair is paid once both are.
+async function setRegPaid(id, paid, n = 0) {
   if (!admin) return;
-  // Show it at once; the write goes on in the background.
   const r = registrations.find(r => r.id === id);
-  if (r) r.paid = paid;
+  if (!r) return;
+  const before = { paid: r.paid, paid1: r.paid1, paid2: r.paid2 };
+  const fields = n ? { [`paid${n}`]: paid } : secure ? { paid1: paid, paid2: paid } : {};
+  Object.assign(r, fields);
+  fields.paid = secure ? !!(r.paid1 && r.paid2) : paid;
+  r.paid = fields.paid;
+  // Show it at once; the write goes on in the background.
   renderRegistrations();
-  updateDoc(doc(db, 'tournaments', tId, 'registrations', id), { paid })
-    .catch(() => { if (r) r.paid = !paid; alert(t('errors.paidUpdate')); renderRegistrations(); });
+  updateDoc(doc(db, 'tournaments', tId, 'registrations', id), fields)
+    .catch(() => { Object.assign(r, before); alert(t('errors.paidUpdate')); renderRegistrations(); });
 }
 
 function selectRegCat(btn) {
@@ -1328,12 +1340,16 @@ function renderRegistrations() {
         ${secure && r.status === 'approved' && !r.paid && r.payDeadline ? `<div class="reg-meta${overdue(r) ? ' d-overdue' : ''}">${t('admin.payBy', { at: fmtDeadline(r.payDeadline) })}</div>` : ''}
         ${r.status === 'waitlist' ? `<div class="reg-meta">${t('reg.waitPos', { n: waitlistOf(r.category).indexOf(r) + 1 })}</div>` : ''}
         ${r.receiptAt && !r.paid ? `<div class="reg-meta">${t('admin.receipt')} <button type="button" class="reg-btn" onclick="showReceipt('${escH(r.id)}')">${t('admin.viewReceipt')}</button></div>` : ''}
+        ${secure && !cardHold && r.status === 'approved' ? `<div class="reg-meta d-pay-players">${[1, 2].map(n => `<span class="d-pay-player">
+          <label class="d-paid-toggle"><input type="checkbox" ${r[`paid${n}`] || (r.paid && r[`paid${n}`] === undefined) ? 'checked' : ''} aria-label="${escH(t('admin.paidFor', { pair: r[`p${n}`] }))}" onchange="setRegPaid('${r.id}',this.checked,${n})"/> ${escH(r[`p${n}`])}</label>
+          ${r[`receiptAt${n}`] && !r[`paid${n}`] ? `<button type="button" class="reg-btn" onclick="showReceipt('${escH(r.id)}',${n})">🧾 ${t('admin.viewReceipt')}</button>` : ''}</span>`).join('')}</div>` : ''}
         ${cardHold && !r.paid ? `<div class="reg-meta${r.payError ? ' d-overdue' : ''}">${
           r.payError ? t('admin.cardError', { code: r.payError }) : t(r.holdAt ? 'admin.cardHeld' : 'admin.noCard')}</div>` : ''}
         ${missingSignHTML(r, false)}
       </div>
       <span class="status-badge badge-${escH(r.status)}">${escH(statusTxt(r.status))}</span>
-      <label class="d-paid-toggle"><input type="checkbox" ${r.paid ? 'checked' : ''} aria-label="${escH(t('admin.paidFor', { pair: regPairName(r) }))}" onchange="setRegPaid('${r.id}',this.checked)"/> <span aria-hidden="true">${t('admin.paid')}</span></label>
+      ${secure && !cardHold && r.status === 'approved' ? `<span class="paid-badge${r.paid ? '' : ' no'}">${t(r.paid ? 'reg.paidBadge' : 'reg.unpaidBadge')}</span>`
+        : `<label class="d-paid-toggle"><input type="checkbox" ${r.paid ? 'checked' : ''} aria-label="${escH(t('admin.paidFor', { pair: regPairName(r) }))}" onchange="setRegPaid('${r.id}',this.checked)"/> <span aria-hidden="true">${t('admin.paid')}</span></label>`}
       <div class="reg-actions">
         <button class="reg-btn" onclick="openEditReg('${r.id}')" title="${t('admin.editReg')}" aria-label="${t('admin.editReg')}">✎</button>
         ${regPhase ? `${r.status !== 'approved' ? `<button class="reg-btn approve" onclick="setRegStatus('${r.id}','approved')">${t('admin.approve')}</button>` : ''}
@@ -1433,7 +1449,7 @@ function renderInfoCards() {
     ['venue', meta.venue, 'bdi'],
     ['price', meta.price, 'num'],   // "₪120" / "120 ש״ח" — isolated so the digits keep their place
   ].filter(([, v]) => v && String(v).trim());
-  const html = items.map(([ic, v, cls]) => `<span class="d-info-item"><span class="ic ic-${ic}" aria-hidden="true"></span><span class="${cls}">${escH(v)}</span></span>`).join('');
+  const html = items.map(([ic, v, cls]) => `<span class="d-info-item"><span class="ic ic-${ic}" aria-hidden="true"></span><span class="${cls}">${escH(v)}</span>${ic === 'price' && secure ? ` <span>${t('reg.perPlayer')}</span>` : ''}</span>`).join('');
   ['reg-info-card', 'sched-info-card'].forEach(id => {
     const el = document.getElementById(id);
     if (!el) return;
@@ -1483,6 +1499,7 @@ window.previewRegNote = previewRegNote;
 
 function renderRegisterPage() {
   document.getElementById('frm-email-row')?.classList.toggle('h', !secure);
+  document.getElementById('frm-email2-row')?.classList.toggle('h', !secure);
   renderInfoCards();
   const closedMsg = document.getElementById('reg-closed-msg');
   const formWrap  = document.getElementById('reg-form-wrap');
@@ -3981,7 +3998,7 @@ function renderSettings() {
           onchange="updateMeta('eventDate',this.value)"/>
         <input class="text-inp" dir="auto" style="width:240px" value="${escH(meta.venue)}" placeholder="${t('settings.venuePh')}" aria-label="${t('settings.venue')}"
           onchange="updateMeta('venue',this.value.trim())"/>
-        <input class="text-inp" dir="auto" style="width:240px" value="${escH(meta.price)}" placeholder="${t('settings.pricePh')}" aria-label="${t('settings.price')}"
+        <input class="text-inp" dir="auto" style="width:240px" value="${escH(meta.price)}" placeholder="${t(secure ? 'settings.pricePlayer' : 'settings.pricePh')}" aria-label="${t(secure ? 'settings.pricePlayer' : 'settings.price')}"
           onchange="updateMeta('price',this.value.trim())"/>
       </div>
     </div>
