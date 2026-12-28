@@ -26,12 +26,12 @@ const db    = getFirestore(fbApp);
 // so legacy tournaments do not pay for them. See SECURITY.md.
 let secure = false, tAccess = {}, cardHold = false, clubName = '';   // cardHold: the club saves the card at registration, charges on approval (Max/Hyp)
 const authMod = () => import('https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js');
-// One Auth instance, session persistence chosen at creation: setPersistence() at click time took ~10s in Safari.
+// One Auth instance, stays signed in on this device until sign-out, chosen at creation: setPersistence() at click time took ~10s in Safari.
 let authInst;
 const secAuth = async () => {
   const m = await authMod();
   if (!authInst) {
-    try { authInst = m.initializeAuth(fbApp, { persistence: m.browserSessionPersistence }); } catch (_) { authInst = m.getAuth(fbApp); }
+    try { authInst = m.initializeAuth(fbApp, { persistence: [m.indexedDBLocalPersistence, m.browserLocalPersistence] }); } catch (_) { authInst = m.getAuth(fbApp); }
     if (EMU) try { m.connectAuthEmulator(authInst, 'http://localhost:9099', { disableWarnings: true }); } catch (_) {}
   }
   return [m, authInst];

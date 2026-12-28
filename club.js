@@ -3,13 +3,13 @@
 // against the custom claims set by the inviteManager Cloud Function.
 import { fbApp, db, EMU, escH as esc, doc, getDoc, setDoc, updateDoc, serverTimestamp, applyTheme, applyBrandFonts } from './common.js?v=78';
 import { collection, getDocs, query, where, getCountFromServer, arrayUnion } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js';
-import { initializeAuth, connectAuthEmulator, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, browserSessionPersistence }
+import { initializeAuth, connectAuthEmulator, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, indexedDBLocalPersistence, browserLocalPersistence }
   from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js';
 import { setAppIcon, canInstall, install } from './appicon.js?v=1';
 import { getFunctions, httpsCallable, connectFunctionsEmulator } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-functions.js';
 
-// Signed in until the browser closes. Set here once: setPersistence() at click time took ~10s in Safari.
-const auth = initializeAuth(fbApp, { persistence: browserSessionPersistence });
+// Stays signed in on this device until יציאה. Set at creation: setPersistence() at click time took ~10s in Safari.
+const auth = initializeAuth(fbApp, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] });
 if (EMU) connectAuthEmulator(auth, 'http://localhost:9099', { disableWarnings: true });
 const fns = getFunctions(fbApp, 'europe-west1');
 if (EMU) connectFunctionsEmulator(fns, 'localhost', 5001);
