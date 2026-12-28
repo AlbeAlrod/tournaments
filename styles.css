@@ -1206,3 +1206,5 @@ body:lang(he) { letter-spacing: 0; }
 .lv-field { display: grid; gap: 4px; font-size: 13px; }
 .lv-lines { display: grid; gap: 2px; }
 .lv-line { font-size: 13px; }
+
+.d-pay-player.me { outline: 2px solid var(--primary); border-radius: 10px; padding: 6px 8px; }

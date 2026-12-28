@@ -49,17 +49,19 @@ const payLink = t => /^https?:\/\//i.test(t.meta?.paymentLink || '') ? t.meta.pa
   : t.meta?.paymentLink ? 'https://' + t.meta.paymentLink : '';
 
 // What a registration change means for the pair: [kind, subject, lines, cta] or null.
-export function regMessage(kind, t, r, tId, n = 0) {
+export function regMessage(kind, t, r, tId, n = 0, my = {}) {
   const pair = `<b>${esc(r.p1)}</b> ו<b>${esc(r.p2)}</b>`;
   const cat = esc((t.categories || []).find(c => c.id === r.category)?.name || '');
-  const view = { url: tLink(tId), label: 'לדף הטורניר' };
+  // Personal link: opens the tournament page on this registration, where the screenshot is uploaded (any device).
+  const mine = my.rId && my.key ? `${tLink(tId)}&my=${encodeURIComponent(my.rId)}&k=${encodeURIComponent(my.key)}${n ? `&p=${n}` : ''}#register` : tLink(tId);
+  const view = { url: mine, label: 'לדף הטורניר' };
   const pay = payLink(t) ? { url: payLink(t), label: 'לתשלום' } : view;
   const by = r.payDeadline ? ` עד <b>${esc(fmtWhen(r.payDeadline))}</b>` : '';
   // Each player pays only their own share, and uploads their own screenshot.
   const me = n === 2 ? r.p2 : n === 1 ? r.p1 : '';
   const price = String(t.meta?.price ?? '').trim();
   const share = `כל שחקן משלם על עצמו${me ? `: ${esc(me)}, הסכום שלך` : ', הסכום לשחקן'}${price ? ` הוא <b>${esc(price)}</b>` : ' מופיע בדף התשלום'}.`;
-  const shot = `אחרי התשלום, ${me ? 'העלו' : 'כל אחד מעלה'} צילום מסך של אישור התשלום ב<a href="${esc(tLink(tId))}">דף הטורניר</a> (תחת "ההרשמות שלכם").`;
+  const shot = `<b>📸 חשוב: אחרי התשלום ${me ? 'שלחו' : 'כל אחד שולח'} לנו צילום מסך של הקבלה / אישור התשלום.</b> בלי צילום המסך לא נוכל לסמן ששילמתם.<br/><a href="${esc(mine)}"><b>להעלאת צילום המסך לחצו כאן</b></a>`;
   switch (kind) {
     case 'received': return ['קיבלנו את ההרשמה', [`ההרשמה של ${pair} לקטגוריה ${cat} התקבלה.`, 'היא ממתינה לאישור המנהל, ונעדכן אתכם כאן במייל. אין צורך לשלם עדיין.'], view];
     case 'waitlist': return ['נרשמתם לרשימת ההמתנה', [`הקטגוריה ${cat} מלאה, ולכן ${pair} ברשימת ההמתנה.`, 'אם יתפנה מקום נעדכן אתכם, ורק אז תתבקשו לשלם.'], view];
@@ -106,7 +108,7 @@ async function mailForRegistration(ev, before, after) {
     const to = [...new Set((who === 0 ? [[1, c.email], [2, c.email2]] : [[who, who === 2 ? c.email2 || c.email : c.email]])
       .filter(([, e]) => e).map(([n, e]) => JSON.stringify([e, c.email2 ? n : 0])))].map(JSON.parse);
     for (const [email, n] of to) {
-      const [subject, lines, cta] = regMessage(kind, t, after, tId, n || who);
+      const [subject, lines, cta] = regMessage(kind, t, after, tId, n || who, { rId, key: c.key });
       await sendMail(email, `${subject} · ${t.meta?.name || ''}`, mailHtml(t, club, lines, cta), { kind, tId, rId, player: n || who });
     }
   }
