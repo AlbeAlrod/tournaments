@@ -4,7 +4,7 @@ import {
   collection, addDoc, getDocs, updateDoc, deleteDoc, query, orderBy, FieldPath, runTransaction, deleteField, writeBatch
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 import { pickImage, attachDropZone } from "./uploader.js?v=73";
-import { t, initLang, setLang, getLang, applyStatic, fmtDate, tRound, tSlot } from './i18n.js?v=85';
+import { t, initLang, setLang, getLang, applyStatic, fmtDate, tRound, tSlot } from './i18n.js?v=86';
 // Same Firebase config as below, so common.js's initializeApp returns this app (no duplicate).
 import { onColor, applyBrandFonts, EMU } from './common.js?v=78';
 import { buildDE, deDeps, resolveDE } from './core/de.js?v=1';
@@ -796,6 +796,14 @@ let lastReceipt = null;   // {p1,p2,catId,regId} — receipt card shown instead 
 const priceNum = () => parseFloat(String(meta.price ?? '').replace(/[^\d.]/g, '')) || 0;
 // The phone a pair registered with, so "enter card" can be offered again from this browser.
 const PHONE_KEY = id => `luz.regPhone.${tId}.${id}`;
+const LINK_KEY = id => `luz.regKey.${tId}.${id}`;   // from the personal link in the mail
+// Personal mail link (?my=…&k=…&p=…): this registration becomes "mine" on any device, ready for the screenshot.
+const myLink = (() => {
+  const q = new URLSearchParams(location.search), id = q.get('my'), key = q.get('k');
+  if (!id || !key) return null;
+  try { localStorage.setItem(`luz.regKey.${q.get('t')}.${id}`, key); } catch (_) {}
+  return { id, n: Number(q.get('p')) || 0 };
+})();
 async function enterCard(regId) {
   let phone = '';
   try { phone = localStorage.getItem(PHONE_KEY(regId)) || ''; } catch(_) {}
@@ -810,10 +818,10 @@ async function uploadReceipt(regId, player, inp) {
   const file = inp.files?.[0];
   inp.value = '';
   if (!file) return;
-  let phone = '';
-  try { phone = localStorage.getItem(PHONE_KEY(regId)) || ''; } catch(_) {}
-  if (!phone) phone = prompt(t('reg.cardPhone')) || '';
-  if (!phone) return;
+  let phone = '', key = '';
+  try { key = localStorage.getItem(LINK_KEY(regId)) || ''; phone = localStorage.getItem(PHONE_KEY(regId)) || ''; } catch(_) {}
+  if (!key && !phone) phone = prompt(t('reg.cardPhone')) || '';
+  if (!key && !phone) return;
   toast(t('reg.sending'));
   try {
     const img = await createImageBitmap(file);
@@ -822,8 +830,8 @@ async function uploadReceipt(regId, player, inp) {
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
     let image, q = 0.8;
     do { image = c.toDataURL('image/jpeg', q); q -= 0.15; } while (image.length > 850000 && q > 0.2);
-    await callFn('uploadReceipt', { tId, regId, phone, image, player });
-    try { localStorage.setItem(PHONE_KEY(regId), phone); } catch(_) {}
+    await callFn('uploadReceipt', { tId, regId, image, player, ...(key ? { key } : { phone }) });
+    if (phone) try { localStorage.setItem(PHONE_KEY(regId), phone); } catch(_) {}
     toast(t('reg.receiptOk'));
   } catch(e) { toast(t(e?.message === 'not-yours' ? 'reg.receiptPhone' : 'reg.receiptFailed')); }
 }
@@ -929,6 +937,7 @@ const seenMine = new Set();
 function renderMyReg() {
   const el = document.getElementById('reg-mine');
   if (!el) return;
+  if (myLink && !getMyRegs().includes(myLink.id)) setMyRegs([...getMyRegs(), myLink.id]);
   let ids = getMyRegs();
   // Drop registrations the organizer (or we) removed: only ones seen here earlier and now gone.
   // A pair that just registered may not be in the list yet (the server creates it), so never drop unseen ids.
@@ -950,7 +959,7 @@ function renderMyReg() {
         ${r.status === 'waitlist' ? `<div class="d-muted">${t('reg.waitPos', { n: waitlistOf(r.category).indexOf(r) + 1 })}</div>` : ''}
         ${secure && r.status === 'approved' && !r.paid && r.payDeadline && !cardHold ? `<div class="d-muted">${t('reg.payBy', { at: fmtDeadline(r.payDeadline) })}</div>` : ''}
         ${cardHold && r.holdAt && !r.paid ? `<div class="d-muted">${t('reg.cardHeld')}</div>` : ''}
-        ${secure && !cardHold && r.status === 'approved' && !r.paid ? [1, 2].map(n => `<div class="d-pay-player">
+        ${secure && !cardHold && r.status === 'approved' && !r.paid ? [1, 2].map(n => `<div class="d-pay-player${myLink?.id === r.id && myLink.n === n ? ' me' : ''}">
           <b>${escH(r[`p${n}`])}</b>: ${r[`paid${n}`] ? `<span class="paid-badge">${t('reg.paidBadge')}</span>`
             : `${r[`receiptAt${n}`] ? `<span class="d-muted">${t('reg.receiptSent')}</span> ` : ''}<label class="reg-btn${r[`receiptAt${n}`] ? '' : ' approve'}">${t(r[`receiptAt${n}`] ? 'reg.receiptAgain' : 'reg.receiptUpload')}
             <input type="file" accept="image/*" hidden onchange="uploadReceipt('${escH(r.id)}',${n},this)"/></label>`}</div>`).join('') : ''}
@@ -963,6 +972,8 @@ function renderMyReg() {
         : secure ? '' : `<span class="d-muted">${t('reg.cancelContact')}</span>`}
     </div>`;
   }).join('') + '<div id="mine-pay-wrap"></div>';
+  // Came from the mail link: bring "my registrations" into view once.
+  if (myLink && mine.some(r => r.id === myLink.id) && !renderMyReg.scrolled) { renderMyReg.scrolled = true; setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300); }
   // The form and the receipt carry their own pay buttons.
   const formShown = document.getElementById('reg-form-wrap')?.style.display !== 'none';
   // Secure tournaments pay only here, once approved.
@@ -4575,13 +4586,15 @@ function renderCatItem(cat, ci, live) {
           <span class="sett-desc">${t('settings.koSameAllDesc')}</span></div>
         <label class="toggle-switch"><input type="checkbox" ${cfg.koSplit ? '' : 'checked'} onchange="setKoSplit(${ci},!this.checked)"/><span class="toggle-slider"></span></label>
       </div>` : ''}
+      <datalist id="score-presets"><option value="21"></option><option value="18"></option><option value="15"></option><option value="11"></option></datalist>
+      <div class="sett-desc" style="margin-bottom:6px">${t('settings.presetsHint')}</div>
       <div class="srt-wrap"><table class="scoring-rules-tbl">
         <thead><tr><th>${t('settings.rules.stage')}</th><th>${t('settings.rules.pts')}</th><th>${t('settings.rules.switch')}</th>${showMin ? `<th>${t('settings.rules.min')}</th>` : ''}<th>${t('settings.rules.sets')}</th><th>${t('settings.rules.thirdPts')}</th></tr></thead>
         <tbody>
           ${(secure ? (cfg.koSplit ? KO_STAGES : ['all']) : ['all', ...KO_STAGES]).map(key => {
             const label = t(key === 'all' ? (secure ? 'common.all' : 'settings.koSameAll') : 'settings.stage.' + key);
             const r = { ...DEF_KO_RULES[key === 'all' ? 'pool' : key], ...(cfg.koRules?.[key === 'all' ? 'pool' : key]||{}) };
-            const inp = (f, v) => `<input class="text-inp" type="number" inputmode="numeric" style="width:64px" min="${KO_LIM[f][0]}" max="${KO_LIM[f][1]}"
+            const inp = (f, v) => `<input class="text-inp" type="number" inputmode="numeric" style="width:64px" ${f === 'pts' ? 'list="score-presets"' : ''} min="${KO_LIM[f][0]}" max="${KO_LIM[f][1]}"
               value="${v ?? ''}" aria-label="${label} · ${t(KO_COL[f])}" onchange="updateKORuleField(${ci},'${key}','${f}',this.value)"/>`;
             return `<tr>
               <td class="srt-label">${label}</td>
@@ -4657,8 +4670,16 @@ function applyLogo(url) {
   }
 }
 
+// Usual footvolley formats: points → side switch every N, game length in minutes.
+const SCORE_PRESETS = { 21: { change: 7, dur: 25 }, 18: { change: 6, dur: 20 }, 15: { change: 5, dur: 15 }, 11: { change: 5, dur: 10 } };
 function updateKORuleField(ci, roundKey, field, val) {
   if (!categories[ci]) return;
+  // Picking a usual points target fills in the rest of the row.
+  const preset = field === 'pts' && SCORE_PRESETS[Math.round(Number(val))];
+  if (preset) {
+    updateKORuleField(ci, roundKey, 'change', preset.change);
+    updateKORuleField(ci, roundKey, 'dur', preset.dur);
+  }
   if (!categories[ci].cfg) categories[ci].cfg = structuredClone(DEF_CAT_CFG);
   if (!categories[ci].cfg.koRules) categories[ci].cfg.koRules = {};
   const lim = KO_LIM[field];
@@ -4674,7 +4695,7 @@ function updateKORuleField(ci, roundKey, field, val) {
   // Coordinated grids use one slot for every stage; re-timing one category would collide.
   if (field === 'dur' && !coordBuild() && state[cid]?.sched.length) commitState(cid, () => assignSlotTimes(cid));
   if (field === 'dur' && coordBuild() && secure) retimeAfter(ci, 'gameDur');
-  if (roundKey === 'all' || field === 'sets' || lim && v !== Number(val)) renderSettings();
+  if (roundKey === 'all' || field === 'sets' || preset || lim && v !== Number(val)) renderSettings();
 }
 
 function setCatOrder(v) {

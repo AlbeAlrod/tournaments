@@ -117,6 +117,11 @@ test('each player gets their own mail; one payment is told to that player, both 
   const reg = adb.doc(`tournaments/plain1/registrations/${id}`);
   const log = async () => (await adb.collection('mailLog').where('rId', '==', id).get()).docs.map(d => d.data());
   const until = async (pred, ms = 10000) => { const end = Date.now() + ms; let l; while (!pred(l = await log()) && Date.now() < end) await new Promise(r => setTimeout(r, 200)); return l; };
+  // The personal link's key uploads without the phone; a wrong key doesn't.
+  const key = (await adb.doc(`tournaments/plain1/registrations/${id}/private/contact`).get()).data().key;
+  const image = 'data:image/jpeg;base64,' + Buffer.from('jpeg').toString('base64');
+  assert.equal(await code(call('uploadReceipt', { tId: 'plain1', regId: id, key: 'x'.repeat(key.length), image, player: 2 })), 'functions/permission-denied');
+  assert.deepEqual(await call('uploadReceipt', { tId: 'plain1', regId: id, key, image, player: 2 }), { ok: true });
   let l = await until(l => l.filter(m => m.kind === 'received').length === 2);
   assert.deepEqual(l.filter(m => m.kind === 'received').map(m => m.to).sort(), ['a@x.co', 'b@x.co']);
   await reg.update({ paid1: true });

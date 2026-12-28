@@ -197,7 +197,7 @@ export const registerPair = onCall({ secrets: [HYP] }, async req => {
     const status = cap && taken >= cap ? 'waitlist' : 'pending';
     tx.create(regRef, { p1, p2, category, status, paid: false, paid1: false, paid2: false, createdAt: FieldValue.serverTimestamp(),
       ...(status === 'waitlist' && { waitAt: Date.now() }) });
-    tx.create(regRef.collection('private').doc('contact'), { phone, email, ...(email2 && { email2 }), ...(about && { about }) });
+    tx.create(regRef.collection('private').doc('contact'), { phone, email, ...(email2 && { email2 }), ...(about && { about }), key: randomBytes(12).toString('base64url') });
     tx.set(idxRef, { [phone]: [...mine, { id: regRef.id, category }] }, { merge: true });
     return status;
   });
@@ -225,13 +225,19 @@ export const hypPayLink = onCall({ secrets: [HYP] }, async req => {
 export const uploadReceipt = onCall(async req => {
   const { tId, regId, image } = req.data || {};
   const n = req.data?.player === 2 ? 2 : 1;
+  const key = str(req.data?.key, 40);   // from the personal link in the mail, instead of the phone
   const phone = normPhone(req.data?.phone);
-  if (!phone || !str(regId, 100)) fail('invalid-argument', 'input');
+  if ((!phone && !key) || !str(regId, 100)) fail('invalid-argument', 'input');
   if (typeof image !== 'string' || image.length > 900000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image)) fail('invalid-argument', 'image');
   await rateLimit(`receipt:${req.rawRequest.ip}`, 20, 3600);
   await secureTournament(tId);
-  const mine = (await db.doc(`tournaments/${tId}/private/phones`).get()).data()?.[phone] || [];
-  if (!mine.some(r => r.id === regId)) fail('permission-denied', 'not-yours');
+  if (key) {
+    const k = (await db.doc(`tournaments/${tId}/registrations/${str(regId, 100)}/private/contact`).get()).data()?.key || '';
+    if (k.length !== key.length || !timingSafeEqual(Buffer.from(k), Buffer.from(key))) fail('permission-denied', 'not-yours');
+  } else {
+    const mine = (await db.doc(`tournaments/${tId}/private/phones`).get()).data()?.[phone] || [];
+    if (!mine.some(r => r.id === regId)) fail('permission-denied', 'not-yours');
+  }
   const ref = db.doc(`tournaments/${tId}/registrations/${regId}`);
   const reg = (await ref.get()).data();
   if (!reg || reg.paid || reg[`paid${n}`] || !['pending', 'approved'].includes(reg.status)) fail('failed-precondition', 'no-pay-step');
