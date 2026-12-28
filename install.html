@@ -20,14 +20,14 @@ body { font-family: Rubik, system-ui, sans-serif; background: var(--bg); color: 
 .logo { display: block; max-width: 160px; max-height: 90px; margin: 0 auto 14px; }
 h1 { font-size: 24px; text-align: center; margin: 0 0 6px; }
 .lead { text-align: center; opacity: .75; margin: 0 0 22px; }
-.step { display: flex; gap: 14px; align-items: center; background: var(--surface, #fff); border-radius: 16px; padding: 14px 16px; margin-bottom: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+.step { display: flex; gap: 14px; align-items: center; background: #fff; border: 2px solid var(--primary); border-radius: 16px; padding: 14px 16px; margin-bottom: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
 .num { flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--primary); color: var(--on-primary); display: grid; place-items: center; font-weight: 700; }
-.step svg { flex: none; width: 30px; height: 30px; color: #0a84ff; }
+.step svg { flex: none; width: 34px; height: 34px; padding: 5px; border-radius: 10px; background: var(--primary); color: var(--on-primary); }
 .step b { white-space: nowrap; }
 .big { display: block; width: 100%; border: 0; border-radius: 14px; padding: 16px; font: inherit; font-size: 18px; font-weight: 700; background: var(--primary); color: var(--on-primary); cursor: pointer; margin: 8px 0 14px; }
 .ghost { display: block; width: 100%; border: 1px solid var(--border, #ddd); border-radius: 14px; padding: 13px; font: inherit; background: transparent; color: inherit; cursor: pointer; }
 .note { font-size: 13px; opacity: .7; text-align: center; margin-top: 16px; }
-.arrow { text-align: center; font-size: 34px; margin-top: 18px; animation: bob 1.2s ease-in-out infinite; }
+.arrow { width: 0; height: 0; margin: 22px auto 0; border: 18px solid transparent; border-top: 24px solid var(--primary); border-bottom: 0; animation: bob 1.2s ease-in-out infinite; }
 @keyframes bob { 50% { transform: translateY(6px); } }
 .link { direction: ltr; word-break: break-all; text-align: center; background: var(--surface, #fff); border-radius: 12px; padding: 12px; margin: 10px 0; font-size: 14px; }
 </style>
@@ -49,7 +49,7 @@ h1 { font-size: 24px; text-align: center; margin: 0 0 6px; }
     <div class="step"><span class="num">3</span>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>
       <div>לחצו <b>"הוספה"</b>, ופתחו את האפליקציה מהאייקון במסך הבית</div></div>
-    <div class="arrow" aria-hidden="true">⬇️</div>
+    <div class="arrow" aria-hidden="true"></div>
     <p class="note">כפתור השיתוף נמצא בדרך כלל בתחתית המסך (באייפד: למעלה).</p>
   </section>
 
@@ -62,7 +62,7 @@ h1 { font-size: 24px; text-align: center; margin: 0 0 6px; }
 
   <!-- Android -->
   <section id="android" class="h">
-    <button id="install-btn" class="big h" onclick="doInstall()">📲 התקנת האפליקציה</button>
+    <button id="install-btn" class="big h" onclick="doInstall()">התקנת האפליקציה</button>
     <div id="android-manual">
       <div class="step"><span class="num">1</span><div>לחצו על <b>⋮</b> בפינה של Chrome</div></div>
       <div class="step"><span class="num">2</span><div>בחרו <b>"התקנת אפליקציה"</b> או <b>"הוספה למסך הבית"</b></div></div>
@@ -71,7 +71,7 @@ h1 { font-size: 24px; text-align: center; margin: 0 0 6px; }
 
   <!-- Computer -->
   <section id="desktop" class="h">
-    <div class="step"><span class="num">📱</span><div>פתחו את הקישור הזה <b>בטלפון</b> כדי להתקין:</div></div>
+    <div class="step"><span class="num">!</span><div>פתחו את הקישור הזה <b>בטלפון</b> כדי להתקין:</div></div>
     <div class="link" id="the-link"></div>
     <button class="ghost" onclick="copyLink(this)">העתקת הקישור</button>
   </section>
