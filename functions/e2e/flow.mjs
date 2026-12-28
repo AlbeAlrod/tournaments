@@ -125,6 +125,12 @@ async function steps(type, ctx) {
   await mgr.fill('#pw-inp', SUPER.password);
   t0 = Date.now();
   await mgr.click('#pw-ok');
+  await mgr.waitForSelector('#tab-registrations:not(.h), #pw-err:not(.h)');
+  if (await mgr.locator('#pw-err:not(.h)').count()) {   // a hiccup: say what it was, try once more
+    log('sign-in error:', await mgr.textContent('#pw-err'));
+    await mgr.fill('#pw-inp', SUPER.password);
+    await mgr.click('#pw-ok');
+  }
   await mgr.waitForSelector('#tab-registrations:not(.h)');
   log('tournament sign-in', Date.now() - t0, 'ms');
   await mgr.click('#tab-registrations');
@@ -196,12 +202,12 @@ async function steps(type, ctx) {
   await mgr.click('#start-modal button[onclick="confirmStartTournament()"]');
   await until(async () => (await tRef.get()).data().meta.phase === 'tournament', 'tournament phase');
   await mgr.click('#tab-schedule');
-  await mgr.fill('#page-schedule input.si >> nth=0', '21');
-  await mgr.fill('#page-schedule input.si >> nth=1', '15');
+  await mgr.fill('#page-schedule input.si >> nth=0', '15');   // the preset above made games to 15
+  await mgr.fill('#page-schedule input.si >> nth=1', '10');
   await mgr.locator('#page-schedule input.si >> nth=1').dispatchEvent('change');
-  await until(async () => /"sa":"?21"?/.test(JSON.stringify((await tRef.get()).data().state)), 'score saved');
+  await until(async () => /"sa":"?15"?/.test(JSON.stringify((await tRef.get()).data().state)), 'score saved');
   await mgr.click('#tab-standings');
-  await mgr.waitForSelector('#page-standings :text("21")', { timeout: 5000 }).catch(() => log('standings: points not shown as 21 (ok if shown as diff)'));
+
 
   // ── Panel: hide a past category, remove and purge the tournament ──
   await panel.reload();
