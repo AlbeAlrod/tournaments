@@ -2,7 +2,7 @@
 // Sign-in is Firebase Auth (email + password); every write is checked by firestore.rules
 // against the custom claims set by the inviteManager Cloud Function.
 import { fbApp, db, EMU, escH as esc, doc, getDoc, setDoc, updateDoc, serverTimestamp, applyTheme, applyBrandFonts } from './common.js?v=78';
-import { collection, getDocs, query, where, getCountFromServer, arrayUnion, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js';
+import { collection, getDocs, query, where, getCountFromServer, arrayUnion } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js';
 import { initializeAuth, connectAuthEmulator, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, indexedDBLocalPersistence, browserLocalPersistence }
   from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js';
 import { setAppIcon, canInstall, install } from './appicon.js?v=1';
@@ -27,16 +27,16 @@ async function renderPush() {
   let on = false;
   if (pushReady) try { on = !!(await (await navigator.serviceWorker.getRegistration('/'))?.pushManager.getSubscription()); } catch (_) {}
   box.innerHTML = on
-    ? `<div>🔔 <b>התראות פעילות במכשיר הזה</b><div class="muted">תקבלו התראה על כל הרשמה חדשה ועל כל אישור תשלום שמועלה.</div></div>
+    ? `<div><b>התראות פעילות במכשיר הזה</b><div class="muted">תקבלו התראה על כל הרשמה חדשה ועל כל אישור תשלום שמועלה.</div></div>
        <button class="mini" onclick="pushOff()">כיבוי</button>`
     : isIOS && !standalone
-      ? `<div>📱 <b>התראות לאייפון</b><div class="muted">כדי לקבל התראות: לחצו על כפתור השיתוף ⬆️ למטה ← "הוספה למסך הבית", ופתחו את הפאנל מהאייקון החדש.</div></div>`
+      ? `<div><b>התראות לאייפון</b><div class="muted">כדי לקבל התראות: לחצו על כפתור השיתוף (הריבוע עם החץ) ← "הוספה למסך הבית", ופתחו את הפאנל מהאייקון החדש.</div></div>`
       : pushReady
-        ? `<div>🔔 <b>התראות לטלפון</b><div class="muted">התראה על כל הרשמה חדשה ועל כל אישור תשלום שמועלה.</div></div>
+        ? `<div><b>התראות לטלפון</b><div class="muted">התראה על כל הרשמה חדשה ועל כל אישור תשלום שמועלה.</div></div>
            <button class="submit-btn" style="width:auto;padding:10px 18px" onclick="pushOn()">הפעלת התראות</button>`
         : `<div class="muted">הדפדפן הזה לא תומך בהתראות.</div>`;
   box.innerHTML += `<div style="display:flex;gap:8px;flex-wrap:wrap">
-    ${canInstall() && !standalone ? '<button class="mini" onclick="installApp()">📲 התקנה</button>' : ''}
+    ${canInstall() && !standalone ? '<button class="mini" onclick="installApp()">התקנה</button>' : ''}
     <button class="mini" onclick="shareApp()">שיתוף האפליקציה</button></div>`;
 }
 addEventListener('installable', () => renderPush());
@@ -52,11 +52,18 @@ async function loadMgrStatus() {
     box.innerHTML = managers.length ? managers.map(m => `<div class="mgr-row">
       <div><b dir="ltr">${esc(m.email)}</b><div class="muted">${esc(role(m))}</div></div>
       <div class="mgr-flags">
-        <span class="flag${m.installed ? ' on' : ''}">${m.installed ? '📲 התקין' : 'לא התקין'}</span>
-        <span class="flag${m.push ? ' on' : ''}">${m.push ? `🔔 התראות${m.push > 1 ? ` (${m.push} מכשירים)` : ''}` : 'בלי התראות'}</span>
+        <span class="flag${m.installed ? ' on' : ''}">${m.installed ? 'התקין' : 'לא התקין'}</span>
+        <span class="flag${m.push ? ' on' : ''}">${m.push ? `התראות${m.push > 1 ? ` (${m.push} מכשירים)` : ''}` : 'בלי התראות'}</span>
         <span class="muted">כניסה אחרונה: ${when(m.lastSeen)}</span>
+        <label class="flag" title="צבע אישי (רק הוא/היא רואה)" style="display:inline-flex;gap:4px;align-items:center;cursor:pointer">צבע
+          <input type="color" value="${esc(m.accent || '#e5ce0d')}" style="width:22px;height:18px;border:0;padding:0;background:none" onchange="setAccent('${esc(m.uid)}',this.value)"/></label>
+        ${m.accent ? `<button class="mini" style="min-height:26px;padding:0 8px" onclick="setAccent('${esc(m.uid)}','')">צבע רגיל</button>` : ''}
       </div></div>`).join('') : '<p class="muted">אין עדיין מנהלים.</p>';
   } catch (e) { box.innerHTML = '<p class="muted">לא הצלחנו לטעון.</p>'; }
+}
+async function setAccent(uid, color) {
+  try { await httpsCallable(fns, 'setAccent')({ uid, color }); toast(color ? 'הצבע האישי נשמר' : 'חזר לצבע הרגיל'); loadMgrStatus(); }
+  catch (_) { toast('השמירה נכשלה'); }
 }
 async function installApp() { if (await install()) toast('האפליקציה הותקנה'); renderPush(); }
 // A link that walks another manager through installing (logo of this club on the page and the icon).
@@ -76,7 +83,7 @@ async function pushOn() {
     if (!key) return toast('ההתראות עוד לא הוגדרו בשרת.');
     const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
     await httpsCallable(fns, 'savePushSub')({ sub: sub.toJSON() });
-    toast('ההתראות הופעלו 🔔');
+    toast('ההתראות הופעלו ');
   } catch (e) { toast('לא הצלחנו להפעיל התראות'); }
   renderPush();
 }
@@ -101,9 +108,13 @@ let claims = {}, clubId = '', clubs = [], branches = [], brand = {}, club = {}, 
 const logoData = {};   // form prefix → uploaded logo (data URL)
 
 // Club look: brand = { primary, secondary, logo, fonts } on clubs/{id}. New tournaments copy it.
+// A personal accent the super-admin set for this manager only (users/{uid}.accent); replaces the club's main color for them.
+let myAccent = '';
+try { myAccent = localStorage.getItem('myAccent') || ''; } catch (_) {}   // no yellow flash before sign-in resolves
+if (myAccent) applyTheme(myAccent, '#000000', {});
 function applyBrand(b = {}) {
   brand = b;
-  if (b.primary) applyTheme(b.primary, b.secondary, { hasLogo: !!b.logo, neutralText: b.neutralText });
+  if (b.primary || myAccent) applyTheme(myAccent || b.primary, b.secondary, { hasLogo: !!b.logo, neutralText: b.neutralText });
   for (const id of ['lg-logo', 'top-logo']) {
     $(id).classList.toggle('h', !b.logo);
     if (b.logo) $(id).src = b.logo;
@@ -160,9 +171,13 @@ async function resetPw() {
   await sendPasswordResetEmail(auth, email).catch(() => {});
   showErr('lg-err', 'אם המייל רשום, נשלח אליו קישור לאיפוס סיסמה.');
 }
-const logout = () => { pendingUnsub?.(); pendingUnsub = null; return signOut(auth); };
+const logout = () => { clearTimeout(pendingTimer); return signOut(auth); };
 // Back to the app after a while: refresh the club's tournament list.
-document.addEventListener('visibilitychange', () => { if (!document.hidden && clubId && auth.currentUser) loadTournaments(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !auth.currentUser) return;
+  if (clubId) loadTournaments();
+  if (claims.role === 'super') loadPending().catch(() => {});
+});
 
 onAuthStateChanged(auth, async u => {
   mark('auth state');
@@ -170,11 +185,16 @@ onAuthStateChanged(auth, async u => {
   if (u && !claims.role) claims = (await u.getIdTokenResult(true)).claims;
   mark('claims');
   const staff = !!ROLE[claims.role];
+  try { staff ? localStorage.setItem('panelSignedIn', '1') : localStorage.removeItem('panelSignedIn'); } catch (_) {}
+  $('screen-boot').classList.add('h');
   $('screen-login').classList.toggle('h', staff);
   $('screen-app').classList.toggle('h', !staff);
   if (u && !staff) showErr('lg-err', 'לחשבון הזה אין הרשאת ניהול. בקשו הזמנה ממנהל המועדון.');
-  if (!staff) return;
+  if (!staff) { try { localStorage.removeItem('myAccent'); } catch (_) {} return; }
   $('who').textContent = `${u.email} · ${ROLE[claims.role]}`;
+  try { myAccent = (await getDoc(doc(db, 'users', u.uid))).data()?.accent || ''; } catch (_) { myAccent = ''; }
+  try { myAccent ? localStorage.setItem('myAccent', myAccent) : localStorage.removeItem('myAccent'); } catch (_) {}
+  applyBrand(brand);   // personal accent on, or back to the club color
   renderPush();
   const seen = httpsCallable(fns, 'appSeen')({ standalone }).catch(() => {});
   if (claims.role === 'super') seen.then(loadMgrStatus);   // after this visit is recorded
@@ -259,14 +279,14 @@ async function loadSuper() {
   showTab(clubs.length ? 'club' : 'system');
 }
 
-// Live: a tournament a club opens shows up here at once, also in the app left open in the background.
-let pendingUnsub = null;
-function loadPending() {
-  pendingUnsub?.();
-  return new Promise(resolve => {
-    pendingUnsub = onSnapshot(query(collection(db, 'tournaments'), where('approval', '==', 'pending')),
-      snap => { renderPending(snap.docs.map(d => ({ id: d.id, ...d.data() }))); resolve(); }, () => resolve());
-  });
+// Fresh on sign-in, whenever the app comes back to the foreground, and every minute while open.
+// (Not a live listener: with long polling the Firestore SDK hit an internal assertion.)
+let pendingTimer = null;
+async function loadPending() {
+  const snap = await getDocs(query(collection(db, 'tournaments'), where('approval', '==', 'pending')));
+  renderPending(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+  clearTimeout(pendingTimer);
+  pendingTimer = setTimeout(() => { if (!document.hidden && claims.role === 'super') loadPending().catch(() => {}); }, 60000);
 }
 function renderPending(rows) {
   const cName = id => clubs.find(c => c.id === id)?.name || id;
@@ -292,6 +312,7 @@ async function setApproval(id, approval) {
   try {
     await updateDoc(doc(db, 'tournaments', id), { approval, reviewedAt: serverTimestamp() });
     toast({ approved: 'הטורניר פורסם', rejected: 'הטורניר נדחה', archived: 'הטורניר הוסר' }[approval]);
+    if (claims.role === 'super') loadPending().catch(() => {});
     if (clubId) await loadTournaments();
   } catch (e) { toast('הפעולה נכשלה'); }
 }
@@ -334,6 +355,10 @@ async function openClub(id) {
   const seq = ++openSeq;
   clubId = id;
   if (claims.role === 'super') try { localStorage.setItem('club', id); } catch (_) {}
+  // The club's shape while its data arrives.
+  $('club-name').innerHTML = '<span class="sk" style="display:inline-block;width:150px;height:20px;vertical-align:middle"></span>';
+  $('branch-list').innerHTML = '<div class="sk" style="height:32px;width:60%;margin-bottom:10px"></div>';
+  $('t-list').innerHTML = '<div class="sk sk-card"></div><div class="sk sk-card"></div>';
   const [cs, bsnap] = await Promise.all([getDoc(doc(db, 'clubs', id)), getDocs(collection(db, 'clubs', id, 'branches'))]);
   const data = cs.data() || {};
   mark('club + branches');
@@ -500,5 +525,5 @@ function copyText(text) {
   navigator.clipboard.writeText(text).then(() => toast('הועתק'), () => toast('ההעתקה נכשלה'));
 }
 
-Object.assign(window, { login, resetPw, logout, showTab, openClub, pickLogo, createClub, toggleEditClub, setApproval, removeTournament, purgeTournament, hideCat, pushOn, pushOff, installApp, shareApp, saveClub,
+Object.assign(window, { login, resetPw, logout, showTab, openClub, pickLogo, createClub, toggleEditClub, setApproval, removeTournament, purgeTournament, hideCat, pushOn, pushOff, installApp, shareApp, setAccent, saveClub,
   addBranch, addCatRow, renderQuickCats, quickCat, createTournament, invite, copyText });
