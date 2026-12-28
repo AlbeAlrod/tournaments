@@ -17,6 +17,11 @@
 .h { display: none !important; }
 .push-card { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 12px 16px; margin-bottom: 12px; }
 .push-card .muted { font-size: 13px; }
+.mgr-row { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.mgr-row:last-child { border-bottom: 0; }
+.mgr-flags { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 13px; }
+.flag { border-radius: 999px; padding: 3px 10px; background: var(--bg3); }
+.flag.on { background: var(--primary); color: var(--on-primary); }
 body { background: var(--bg); color: var(--text); font-family: 'Rubik', sans-serif; margin: 0; }
 .wrap { max-width: 760px; margin: 0 auto; padding: 16px; }
 .box { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 20px; margin-bottom: 16px; }
@@ -115,6 +120,11 @@ input[type=color].form-input { padding: 4px; height: 44px; }
         <div id="pending-list"></div>
       </div>
       <div class="box">
+        <h2>מנהלים ואפליקציה</h2>
+        <p class="muted">מי התקין את האפליקציה, מי הפעיל התראות, ומתי נכנס לאחרונה.</p>
+        <div id="mgr-status"><p class="muted">טוען…</p></div>
+      </div>
+      <div class="box">
         <h2>מועדון חדש</h2>
         <p class="muted">יוצר מועדון נפרד, עם סניפים, מנהלים וטורנירים משלו.</p>
         <div id="nc-form"></div>
@@ -203,6 +213,6 @@ input[type=color].form-input { padding: 4px; height: 44px; }
 </div>
 
 <div class="toast h" id="toast" role="status"></div>
-<script type="module" src="club.js?v=17"></script>
+<script type="module" src="club.js?v=18"></script>
 </body>
 </html>

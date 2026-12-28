@@ -4,6 +4,7 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { onDocumentCreated, onDocumentUpdated } from 'firebase-functions/v2/firestore';
 import { defineSecret } from 'firebase-functions/params';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
+import { getAuth } from 'firebase-admin/auth';
 import { createHash } from 'node:crypto';
 import webpush from 'web-push';
 import { SITE_URL } from './mail.js';
@@ -82,4 +83,30 @@ export const pushOnReceipt = onDocumentUpdated(opts, async ev => {
   if (!t) return;
   await notify(t, ev.params.tId, `אישור תשלום הועלה · ${t.meta?.name || ''}`,
     `${who.map(n => a[`p${n}`]).join(' ו')} (${a.p1} ו${a.p2}) · ${catName(t, a)}`);
+});
+
+// Each panel open: last seen, and whether it was opened from the home-screen app.
+export const appSeen = onCall({ region }, async req => {
+  const tok = req.auth?.token;
+  if (!['super', 'owner', 'branch'].includes(tok?.role)) return { ok: false };
+  await getFirestore().doc(`users/${req.auth.uid}`).set({
+    email: tok.email || '', lastSeen: FieldValue.serverTimestamp(),
+    ...(req.data?.standalone === true && { installedAt: FieldValue.serverTimestamp() }),
+  }, { merge: true });
+  return { ok: true };
+});
+
+// Super-admin only: every manager, whether they installed the app, have notifications on, and last sign-in.
+export const managersStatus = onCall({ region }, async req => {
+  if (req.auth?.token?.role !== 'super') fail('permission-denied', 'super-only');
+  const db = getFirestore();
+  const [users, subs] = await Promise.all([db.collection('users').get(), db.collection('pushSubs').get()]);
+  const pushes = {};
+  subs.docs.forEach(d => { pushes[d.data().uid] = (pushes[d.data().uid] || 0) + 1; });
+  const auth = users.size ? (await getAuth().getUsers(users.docs.map(d => ({ uid: d.id })))).users : [];
+  const signIn = Object.fromEntries(auth.map(u => [u.uid, Date.parse(u.metadata.lastSignInTime || '') || 0]));
+  const ms = v => v?.toMillis?.() || 0;
+  return { managers: users.docs.map(d => { const u = d.data(); return {
+    email: u.email || '', role: u.role || '', club: u.club || '', branch: u.branch || '',
+    installed: ms(u.installedAt), lastSeen: Math.max(ms(u.lastSeen), signIn[d.id] || 0), push: pushes[d.id] || 0 }; }) };
 });

@@ -40,6 +40,24 @@ async function renderPush() {
     <button class="mini" onclick="shareApp()">שיתוף האפליקציה</button></div>`;
 }
 addEventListener('installable', () => renderPush());
+// Super-admin: who installed the app, has notifications on, last seen.
+async function loadMgrStatus() {
+  const box = $('mgr-status');
+  try {
+    const { managers } = (await httpsCallable(fns, 'managersStatus')()).data;
+    const when = ms => !ms ? 'לא נכנס/ה' : new Intl.DateTimeFormat('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }).format(ms);
+    const cName = id => clubs.find(c => c.id === id)?.name || id;
+    const role = m => m.role === 'super' ? 'מנהל מערכת' : m.role === 'owner' ? `בעל מועדון · ${cName(m.club)}` : m.role === 'branch' ? `מנהל סניף · ${cName(m.club)}` : 'מנהל טורניר';
+    managers.sort((a, b) => b.lastSeen - a.lastSeen);
+    box.innerHTML = managers.length ? managers.map(m => `<div class="mgr-row">
+      <div><b dir="ltr">${esc(m.email)}</b><div class="muted">${esc(role(m))}</div></div>
+      <div class="mgr-flags">
+        <span class="flag${m.installed ? ' on' : ''}">${m.installed ? '📲 התקין' : 'לא התקין'}</span>
+        <span class="flag${m.push ? ' on' : ''}">${m.push ? `🔔 התראות${m.push > 1 ? ` (${m.push} מכשירים)` : ''}` : 'בלי התראות'}</span>
+        <span class="muted">כניסה אחרונה: ${when(m.lastSeen)}</span>
+      </div></div>`).join('') : '<p class="muted">אין עדיין מנהלים.</p>';
+  } catch (e) { box.innerHTML = '<p class="muted">לא הצלחנו לטעון.</p>'; }
+}
 async function installApp() { if (await install()) toast('האפליקציה הותקנה'); renderPush(); }
 // A link that walks another manager through installing (logo of this club on the page and the icon).
 async function shareApp() {
@@ -156,6 +174,8 @@ onAuthStateChanged(auth, async u => {
   if (!staff) return;
   $('who').textContent = `${u.email} · ${ROLE[claims.role]}`;
   renderPush();
+  httpsCallable(fns, 'appSeen')({ standalone }).catch(() => {});
+  if (claims.role === 'super') loadMgrStatus();
   const sup = claims.role === 'super';
   $('tabs').classList.toggle('h', !sup);
   $('club-pick-box').classList.toggle('h', !sup);
