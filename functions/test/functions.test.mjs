@@ -51,8 +51,9 @@ test('registerPair stores contact details privately and blocks duplicates', asyn
   const pub = (await adb.doc(`tournaments/sec/registrations/${id}`).get()).data();
   assert.equal(pub.status, 'pending');
   assert.equal(pub.phone, undefined);
-  assert.deepEqual((await adb.doc(`tournaments/sec/registrations/${id}/private/contact`).get()).data(),
-    { phone: '0501234567', email: 'dana@mail.com' });
+  const { key, ...contact } = (await adb.doc(`tournaments/sec/registrations/${id}/private/contact`).get()).data();
+  assert.deepEqual(contact, { phone: '0501234567', email: 'dana@mail.com' });
+  assert.ok(key.length >= 16);   // personal mail-link key
   assert.equal(await code(call('registerPair', pair)), 'functions/already-exists');
   assert.equal(await code(call('registerPair', { ...pair, category: 'c2' })), 'ok');
   assert.equal(await code(call('registerPair', { ...pair, tId: 'closed' })), 'functions/failed-precondition');
