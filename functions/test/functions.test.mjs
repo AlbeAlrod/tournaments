@@ -81,7 +81,10 @@ test('deleting a registration frees the phone for that category', async () => {
   const { registrations } = await call('checkRegistration', { tId: 'sec', phone: '0501234567' });
   const r = registrations.find(x => x.category === 'c1');
   await adb.doc(`tournaments/sec/registrations/${r.id}`).delete();
-  for (let i = 0; i < 50 && await code(call('registerPair', pair)) !== 'ok'; i++) await new Promise(res => setTimeout(res, 200));
+  // Wait for the delete trigger to free the phone index (retrying registerPair would hit its rate limit).
+  const idx = adb.doc('tournaments/sec/private/phones');
+  for (let i = 0; i < 100 && ((await idx.get()).data()?.['0501234567'] || []).some(x => x.id === r.id); i++) await new Promise(res => setTimeout(res, 200));
+  await call('registerPair', pair);
   const after = await call('checkRegistration', { tId: 'sec', phone: '0501234567' });
   assert.equal(after.registrations.filter(x => x.category === 'c1').length, 1);
 });
