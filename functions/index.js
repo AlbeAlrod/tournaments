@@ -308,5 +308,6 @@ export const listWaivers = onCall(async req => {
   }) };
 });
 
-export * from './mail.js';
+export { mailOnRegistrationCreated, mailOnRegistrationUpdated, mailOnTournamentCreated } from './mail.js';
+export { pushKey, savePushSub, deletePushSub, pushOnRegistration, pushOnReceipt } from './push.js';
 export { hypReturn, captureOnApprove } from './pay.js';

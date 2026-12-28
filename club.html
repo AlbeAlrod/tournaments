@@ -5,11 +5,18 @@
 <script>if(location.hostname==='albealrod.github.io')location.replace('https://tournaments-33619.web.app'+location.pathname.replace(/^\/tournaments/,'')+location.search+location.hash)</script>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>ניהול מועדון</title>
+<link rel="manifest" href="/manifest.webmanifest"/>
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-title" content="טורנירים"/>
+<meta name="theme-color" content="#5b2d8e"/>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
 <link rel="stylesheet" href="styles.css?v=81"/>
 <style>
 .h { display: none !important; }
+.push-card { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 12px 16px; margin-bottom: 12px; }
+.push-card .muted { font-size: 13px; }
 body { background: var(--bg); color: var(--text); font-family: 'Rubik', sans-serif; margin: 0; }
 .wrap { max-width: 760px; margin: 0 auto; padding: 16px; }
 .box { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 20px; margin-bottom: 16px; }
@@ -94,6 +101,7 @@ input[type=color].form-input { padding: 4px; height: 44px; }
         <div><h1>ניהול טורנירים</h1><div class="muted" id="who"></div></div></div>
       <button class="mini" onclick="logout()">יציאה</button>
     </div>
+    <div class="card push-card" id="push-card"></div>
 
     <div class="tabs h" id="tabs" role="tablist">
       <button class="tab on" id="tab-club" role="tab" onclick="showTab('club')">ניהול מועדון</button>
@@ -195,6 +203,6 @@ input[type=color].form-input { padding: 4px; height: 44px; }
 </div>
 
 <div class="toast h" id="toast" role="status"></div>
-<script type="module" src="club.js?v=13"></script>
+<script type="module" src="club.js?v=14"></script>
 </body>
 </html>

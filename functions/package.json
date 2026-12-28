@@ -7,13 +7,14 @@
     "node": "22"
   },
   "scripts": {
-    "test": "printf 'SMTP_URL=none\\nHYP=0010000001|testkey|testpass\\n' > .secret.local && printf 'SUPER_EMAIL=super@test.co\\nHYP_URL=http://127.0.0.1:5999/\\n' > .env.local && firebase emulators:exec --only firestore,auth,functions --project demo-luz \"node --test --test-force-exit --test-concurrency=1 test/*.test.mjs\"",
-    "e2e": "printf 'SMTP_URL=none\\nHYP=0010000001|testkey|testpass\\n' > .secret.local && printf 'SUPER_EMAIL=super@test.co\\nHYP_URL=http://127.0.0.1:5999/\\nSITE_URL=http://localhost:5050\\n' > .env.local && firebase emulators:exec --only firestore,auth,functions --project tournaments-33619 \"node e2e/flow.mjs\""
+    "test": "printf 'SMTP_URL=none\\nHYP=0010000001|testkey|testpass\\nVAPID=BCHZG_Q7M_5avIav1fx_XB1pvNcwhuaEJ4kOeGWhKpDaGRUxmAhAvuI6IUs3MvEXdWSLttVeXnJ5UmJFkJsWVQk|q-x7NTCaaqWoQiJduxvd2FeVoXKuzzCG_zDPLKblueg\\n' > .secret.local && printf 'SUPER_EMAIL=super@test.co\\nHYP_URL=http://127.0.0.1:5999/\\n' > .env.local && firebase emulators:exec --only firestore,auth,functions --project demo-luz \"node --test --test-force-exit --test-concurrency=1 test/*.test.mjs\"",
+    "e2e": "printf 'SMTP_URL=none\\nHYP=0010000001|testkey|testpass\\nVAPID=BCHZG_Q7M_5avIav1fx_XB1pvNcwhuaEJ4kOeGWhKpDaGRUxmAhAvuI6IUs3MvEXdWSLttVeXnJ5UmJFkJsWVQk|q-x7NTCaaqWoQiJduxvd2FeVoXKuzzCG_zDPLKblueg\\n' > .secret.local && printf 'SUPER_EMAIL=super@test.co\\nHYP_URL=http://127.0.0.1:5999/\\nSITE_URL=http://localhost:5050\\n' > .env.local && firebase emulators:exec --only firestore,auth,functions --project tournaments-33619 \"node e2e/flow.mjs\""
   },
   "dependencies": {
     "firebase-admin": "^13.4.0",
     "firebase-functions": "^6.4.0",
-    "nodemailer": "^6.10.1"
+    "nodemailer": "^6.10.1",
+    "web-push": "^3.6.7"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^4.0.1",

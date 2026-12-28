@@ -14,6 +14,47 @@ const fns = getFunctions(fbApp, 'europe-west1');
 if (EMU) connectFunctionsEmulator(fns, 'localhost', 5001);
 const inviteManager = httpsCallable(fns, 'inviteManager');
 const deleteTournamentFn = httpsCallable(fns, 'deleteTournament');
+
+// ── Phone notifications: the panel installed on the home screen gets a push on each new registration
+// and each payment screenshot. iPhone allows it only from the home-screen app (iOS 16.4+).
+const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const pushReady = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+async function renderPush() {
+  const box = $('push-card');
+  if (!box) return;
+  let on = false;
+  if (pushReady) try { on = !!(await (await navigator.serviceWorker.getRegistration('/'))?.pushManager.getSubscription()); } catch (_) {}
+  box.innerHTML = on
+    ? `<div>🔔 <b>התראות פעילות במכשיר הזה</b><div class="muted">תקבלו התראה על כל הרשמה חדשה ועל כל אישור תשלום שמועלה.</div></div>
+       <button class="mini" onclick="pushOff()">כיבוי</button>`
+    : isIOS && !standalone
+      ? `<div>📱 <b>התראות לאייפון</b><div class="muted">כדי לקבל התראות: לחצו על כפתור השיתוף ⬆️ למטה ← "הוספה למסך הבית", ופתחו את הפאנל מהאייקון החדש.</div></div>`
+      : pushReady
+        ? `<div>🔔 <b>התראות לטלפון</b><div class="muted">התראה על כל הרשמה חדשה ועל כל אישור תשלום שמועלה.</div></div>
+           <button class="submit-btn" style="width:auto;padding:10px 18px" onclick="pushOn()">הפעלת התראות</button>`
+        : `<div class="muted">הדפדפן הזה לא תומך בהתראות.</div>`;
+}
+async function pushOn() {
+  try {
+    if (await Notification.requestPermission() !== 'granted') return toast('ההתראות נחסמו. אפשר לאשר אותן בהגדרות הטלפון.');
+    const reg = await navigator.serviceWorker.register('/sw.js');
+    await navigator.serviceWorker.ready;
+    const { key } = (await httpsCallable(fns, 'pushKey')()).data;
+    if (!key) return toast('ההתראות עוד לא הוגדרו בשרת.');
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    await httpsCallable(fns, 'savePushSub')({ sub: sub.toJSON() });
+    toast('ההתראות הופעלו 🔔');
+  } catch (e) { toast('לא הצלחנו להפעיל התראות'); }
+  renderPush();
+}
+async function pushOff() {
+  try {
+    const sub = await (await navigator.serviceWorker.getRegistration('/'))?.pushManager.getSubscription();
+    if (sub) { await httpsCallable(fns, 'deletePushSub')({ endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe(); }
+  } catch (_) {}
+  renderPush();
+}
 const $ = id => document.getElementById(id);
 // club.html?debug: show how long each loading step takes.
 const DEBUG = new URLSearchParams(location.search).has('debug');
@@ -97,6 +138,7 @@ onAuthStateChanged(auth, async u => {
   if (u && !staff) showErr('lg-err', 'לחשבון הזה אין הרשאת ניהול. בקשו הזמנה ממנהל המועדון.');
   if (!staff) return;
   $('who').textContent = `${u.email} · ${ROLE[claims.role]}`;
+  renderPush();
   const sup = claims.role === 'super';
   $('tabs').classList.toggle('h', !sup);
   $('club-pick-box').classList.toggle('h', !sup);
@@ -414,5 +456,5 @@ function copyText(text) {
   navigator.clipboard.writeText(text).then(() => toast('הועתק'), () => toast('ההעתקה נכשלה'));
 }
 
-Object.assign(window, { login, resetPw, logout, showTab, openClub, pickLogo, createClub, toggleEditClub, setApproval, removeTournament, purgeTournament, hideCat, saveClub,
+Object.assign(window, { login, resetPw, logout, showTab, openClub, pickLogo, createClub, toggleEditClub, setApproval, removeTournament, purgeTournament, hideCat, pushOn, pushOff, saveClub,
   addBranch, addCatRow, renderQuickCats, quickCat, createTournament, invite, copyText });

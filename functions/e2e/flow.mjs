@@ -69,6 +69,7 @@ async function steps(type, ctx) {
   await panel.waitForSelector('#screen-app:not(.h)');
   await panel.waitForFunction(() => document.getElementById('club-name')?.textContent === 'מנטור');
   log('panel sign-in', Date.now() - t0, 'ms');
+  await panel.waitForSelector('#push-card :text("התראות")');
   await panel.click('#tab-club');
   await panel.fill('#nt-name', name);
   await panel.selectOption('#nt-branch', 'tlv');
