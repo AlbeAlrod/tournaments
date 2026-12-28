@@ -172,6 +172,11 @@ export const registerPair = onCall({ secrets: [HYP] }, async req => {
   const email2 = str(req.data?.email2, 200).toLowerCase();   // each player pays for themself: both get the link
   const isMail = e => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e);
   if (!p1 || !p2 || !phone || !isMail(email) || (email2 && !isMail(email2))) fail('invalid-argument', 'input');
+  // Where each player trains and at what level (optional for older clients).
+  const about = Array.isArray(req.data?.about) && req.data.about.length === 2
+    ? req.data.about.map(a => ({ w: ['club', 'other', 'none'].includes(a?.w) ? a.w : 'none', level: str(a?.level, 30),
+        ...(a?.w === 'other' && { club: str(a?.club, 40) }), ...(a?.w === 'none' && { why: str(a?.why, 300) }) }))
+    : null;
   await rateLimit(`reg:${req.rawRequest.ip}`, 20, 3600);
   const t = await secureTournament(tId);
   if (t.approval !== 'approved' || !t.meta?.regOpen || t.meta?.phase !== 'registration') fail('failed-precondition', 'closed');
@@ -192,7 +197,7 @@ export const registerPair = onCall({ secrets: [HYP] }, async req => {
     const status = cap && taken >= cap ? 'waitlist' : 'pending';
     tx.create(regRef, { p1, p2, category, status, paid: false, paid1: false, paid2: false, createdAt: FieldValue.serverTimestamp(),
       ...(status === 'waitlist' && { waitAt: Date.now() }) });
-    tx.create(regRef.collection('private').doc('contact'), { phone, email, ...(email2 && { email2 }) });
+    tx.create(regRef.collection('private').doc('contact'), { phone, email, ...(email2 && { email2 }), ...(about && { about }) });
     tx.set(idxRef, { [phone]: [...mine, { id: regRef.id, category }] }, { merge: true });
     return status;
   });

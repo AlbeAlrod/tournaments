@@ -110,7 +110,10 @@ test('a pair uploads a payment screenshot; only its own phone can, and only a sm
 });
 
 test('each player gets their own mail; one payment is told to that player, both to the pair', async () => {
-  const { id } = await call('registerPair', { ...pair, tId: 'plain1', phone: '0541117777', email: 'a@x.co', email2: 'b@x.co' });
+  const about = [{ w: 'club', level: 'C' }, { w: 'none', level: 'D', why: 'משחק שנה בחוף', club: 'x' }];
+  const { id } = await call('registerPair', { ...pair, tId: 'plain1', phone: '0541117777', email: 'a@x.co', email2: 'b@x.co', about });
+  assert.deepEqual((await adb.doc(`tournaments/plain1/registrations/${id}/private/contact`).get()).data().about,
+    [{ w: 'club', level: 'C' }, { w: 'none', level: 'D', why: 'משחק שנה בחוף' }]);
   const reg = adb.doc(`tournaments/plain1/registrations/${id}`);
   const log = async () => (await adb.collection('mailLog').where('rId', '==', id).get()).docs.map(d => d.data());
   const until = async (pred, ms = 10000) => { const end = Date.now() + ms; let l; while (!pred(l = await log()) && Date.now() < end) await new Promise(r => setTimeout(r, 200)); return l; };

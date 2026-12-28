@@ -95,6 +95,12 @@ async function steps(type, ctx) {
   await player.fill('#frm-phone', '0541112222');
   await player.fill('#frm-email', 'p@test.co');
   await player.fill('#frm-email2', 'q@test.co');
+  // About each player's level
+  await player.click('#frm-level .lv-card >> nth=0 >> .lv-chip >> nth=0');
+  await player.selectOption('#frm-level .lv-card >> nth=0 >> select', 'C');
+  await player.click('#frm-level .lv-card >> nth=1 >> .lv-chip >> nth=2');
+  await player.selectOption('#frm-level .lv-card >> nth=1 >> select', 'D');
+  await player.fill('#frm-level .lv-card >> nth=1 >> textarea', 'משחק שנה בחוף');
   if (await player.locator('#frm-cat-wrap .cat-pill >> nth=0').isVisible()) await player.click('#frm-cat-wrap .cat-pill >> nth=0');
   await player.click('#frm-submit');
   await player.waitForSelector('#reg-receipt :text("ספאם")');
@@ -112,6 +118,7 @@ async function steps(type, ctx) {
   await mgr.waitForSelector('#tab-registrations:not(.h)');
   log('tournament sign-in', Date.now() - t0, 'ms');
   await mgr.click('#tab-registrations');
+  await mgr.waitForSelector('#page-registrations .lv-line:has-text("משחק שנה בחוף")');
   await mgr.click('#page-registrations button.approve');
   await until(async () => (await adb.doc(`tournaments/${tId}/registrations/${regId}`).get()).data().status === 'approved', 'approved');
   await until(async () => (await mailKinds(tId)).includes('approved'), 'approved mail');

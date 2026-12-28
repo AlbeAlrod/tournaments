@@ -4,7 +4,7 @@ import {
   collection, addDoc, getDocs, updateDoc, deleteDoc, query, orderBy, FieldPath, runTransaction, deleteField, writeBatch
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 import { pickImage, attachDropZone } from "./uploader.js?v=73";
-import { t, initLang, setLang, getLang, applyStatic, fmtDate, tRound, tSlot } from './i18n.js?v=84';
+import { t, initLang, setLang, getLang, applyStatic, fmtDate, tRound, tSlot } from './i18n.js?v=85';
 // Same Firebase config as below, so common.js's initializeApp returns this app (no duplicate).
 import { onColor, applyBrandFonts, EMU } from './common.js?v=77';
 import { buildDE, deDeps, resolveDE } from './core/de.js?v=1';
@@ -24,7 +24,7 @@ const db    = getFirestore(fbApp);
 
 // Secure tournaments (data.secure === true): Firebase Auth + Cloud Functions, loaded on demand
 // so legacy tournaments do not pay for them. See SECURITY.md.
-let secure = false, tAccess = {}, cardHold = false;   // cardHold: the club saves the card at registration, charges on approval (Max/Hyp)
+let secure = false, tAccess = {}, cardHold = false, clubName = '';   // cardHold: the club saves the card at registration, charges on approval (Max/Hyp)
 const authMod = () => import('https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js');
 // One Auth instance, session persistence chosen at creation: setPersistence() at click time took ~10s in Safari.
 let authInst;
@@ -267,7 +267,7 @@ async function loadTournament() {
     if (data.meta) meta = { ...meta, ...data.meta };
     secure = data.secure === true;
     if (secure && data.clubId && data.clubId !== tAccess.club)
-      getDoc(doc(db, 'clubs', data.clubId)).then(c => { cardHold = c.data()?.cardHold === true && priceNum() > 0; renderRegisterPage(); }, () => {});
+      getDoc(doc(db, 'clubs', data.clubId)).then(c => { cardHold = c.data()?.cardHold === true && priceNum() > 0; clubName = c.data()?.name || ''; renderLevelForm(); renderRegisterPage(); }, () => {});
     tAccess = { club: data.clubId, branch: data.branchId };
     // Loading screen stays neutral white (styled in styles.css #view-loading)
     // Expiry check — show expired page and stop loading
@@ -1017,7 +1017,67 @@ function registerAnother() {
 // Registration errors, per field: {p1, p2, phone, cat, form} → () => message.
 // Kept as functions so a language switch re-renders them in the new language.
 let regErrors = {};
-const REG_FIELDS = { p1: 'frm-p1', p2: 'frm-p2', phone: 'frm-phone', email: 'frm-email', email2: 'frm-email2', cat: 'frm-cat-wrap' };
+// ── "About you" (secure tournaments): where each player trains and at what level, so the
+// organizer can tell whether the category fits. Kept with the private contact (managers only).
+const LEVELS = ['A', 'B', 'C', 'D', 'מתחילים'];
+const levelState = { 1: {}, 2: {} };
+function renderLevelForm() {
+  const box = document.getElementById('frm-level');
+  if (!box) return;
+  box.classList.toggle('h', !secure);
+  if (!secure) return;
+  if (!box.dataset.wired) {   // card titles follow the names as they're typed
+    box.dataset.wired = '1';
+    ['frm-p1', 'frm-p2'].forEach(id => document.getElementById(id)?.addEventListener('input', () =>
+      document.querySelectorAll('#frm-level .lv-who').forEach((el, i) => { el.textContent = document.getElementById(`frm-p${i + 1}`).value.trim() || t(`common.player${i + 1}`); })));
+  }
+  const name = n => document.getElementById(`frm-p${n}`)?.value.trim() || t(`common.player${n}`);
+  const opts = (n, sel) => LEVELS.map(l => `<option ${sel === l ? 'selected' : ''}>${escH(l)}</option>`).join('');
+  const card = n => {
+    const s = levelState[n];
+    const chip = (w, label) => `<button type="button" class="lv-chip${s.w === w ? ' on' : ''}" aria-pressed="${s.w === w}" onclick="setLevel(${n},'w','${w}')">${label}</button>`;
+    const lvl = `<label class="lv-field">${t('lvl.level')}<select class="form-input" onchange="setLevel(${n},'level',this.value)">
+        <option value="" ${s.level ? '' : 'selected'} disabled>${t('lvl.pick')}</option>${opts(n, s.level)}</select></label>`;
+    return `<div class="lv-card">
+      <div class="lv-who">${escH(name(n))}</div>
+      <div class="lv-chips" role="group">
+        ${chip('club', t('lvl.atClub', { club: escH(clubName || t('lvl.ourClub')) }))}
+        ${chip('other', t('lvl.otherClub'))}
+        ${chip('none', t('lvl.none'))}
+      </div>
+      ${s.w === 'club' ? lvl : ''}
+      ${s.w === 'other' ? `<label class="lv-field">${t('lvl.whichClub')}<input class="form-input" dir="auto" maxlength="40" value="${escH(s.club || '')}" oninput="setLevel(${n},'club',this.value)"/></label>
+        <label class="lv-field">${t('lvl.levelThere')}<input class="form-input" dir="auto" maxlength="30" placeholder="${t('lvl.levelTherePh')}" value="${escH(s.level || '')}" oninput="setLevel(${n},'level',this.value)"/></label>` : ''}
+      ${s.w === 'none' ? `${lvl}<label class="lv-field">${t('lvl.why')}<textarea class="form-input" dir="auto" rows="2" maxlength="300" placeholder="${t('lvl.whyPh')}" oninput="setLevel(${n},'why',this.value)">${escH(s.why || '')}</textarea></label>` : ''}
+    </div>`;
+  };
+  box.innerHTML = `<div class="form-row"><label>${t('lvl.title')}</label><div class="lv-sub">${t('lvl.sub')}</div>
+    <div class="lv-cards">${card(1)}${card(2)}</div><div id="frm-level-err" class="fld-err h"></div></div>`;
+}
+function setLevel(n, k, v) {
+  const s = levelState[n];
+  if (k === 'w') { if (s.w !== v) levelState[n] = { w: v }; renderLevelForm(); return; }
+  s[k] = v;
+  if (k === 'level' && s.w !== 'other') renderLevelForm();
+}
+// Error text, or '' when both players answered.
+function levelError() {
+  if (!secure) return '';
+  for (const n of [1, 2]) {
+    const s = levelState[n];
+    if (!s.w || !String(s.level || '').trim() || (s.w === 'other' && !String(s.club || '').trim()) || (s.w === 'none' && String(s.why || '').trim().length < 3))
+      return t('lvl.missing', { name: document.getElementById(`frm-p${n}`)?.value.trim() || t(`common.player${n}`) });
+  }
+  return '';
+}
+const levelData = () => [1, 2].map(n => { const { w, club, level, why } = levelState[n];
+  return { w, level: String(level || '').trim(), ...(w === 'other' && { club: String(club || '').trim() }), ...(w === 'none' && { why: String(why || '').trim() }) }; });
+// One line per player for the manager.
+const levelLine = (r, n) => { const a = r.about?.[n - 1]; if (!a) return '';
+  const where = a.w === 'club' ? (clubName || t('lvl.ourClub')) : a.w === 'other' ? a.club : t('lvl.noneShort');
+  return `<div class="lv-line"><b>${escH(r[`p${n}`])}</b>: ${escH(where)} · ${t('lvl.level')} ${escH(a.level)}${a.why ? ` · <i>"${escH(a.why)}"</i>` : ''}</div>`; };
+
+const REG_FIELDS = { p1: 'frm-p1', p2: 'frm-p2', phone: 'frm-phone', email: 'frm-email', email2: 'frm-email2', level: 'frm-level', cat: 'frm-cat-wrap' };
 function renderRegErrors() {
   Object.entries(REG_FIELDS).forEach(([k, id]) => {
     const msg = regErrors[k] ? regErrors[k]() : '';
@@ -1047,6 +1107,7 @@ async function submitRegistration() {
     email: secure && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ? () => t('errors.emailInvalid') : null,
     email2: secure && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email2) ? () => t('errors.emailInvalid') : null,
     cat: catId ? null : () => t('errors.catRequired'),
+    level: levelError() ? () => levelError() : null,
   };
   if (!regErrors.p1 && !regErrors.p2 && normName(p1) === normName(p2)) regErrors.p2 = () => t('errors.sameNames');
   if (!Object.values(regErrors).some(Boolean)) {
@@ -1055,6 +1116,7 @@ async function submitRegistration() {
   }
   renderRegErrors();
   const first = Object.keys(REG_FIELDS).find(k => regErrors[k]);
+  if (first === 'level') { document.getElementById('frm-level').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
   if (first) { (first === 'cat' ? document.querySelector('#frm-cat-wrap .cat-pill') : document.getElementById(REG_FIELDS[first]))?.focus(); return; }
   if (regErrors.form) return;
   const w = curWaiver();
@@ -1070,7 +1132,7 @@ async function submitRegistration() {
   const unlock = () => { if (btn) { btn.disabled = false; btn.textContent = btnTxt; } };
   try {
     let ref;
-    if (secure) ref = await callFn('registerPair', { tId, p1, p2, phone, email, email2, category: catId });
+    if (secure) ref = await callFn('registerPair', { tId, p1, p2, phone, email, email2, about: levelData(), category: catId });
     else {
       ref = doc(REGS_REF);
       const b = writeBatch(db);
@@ -1088,6 +1150,7 @@ async function submitRegistration() {
     document.getElementById('frm-phone').value = '';
     document.getElementById('frm-email').value = '';
     document.getElementById('frm-email2').value = '';
+    levelState[1] = {}; levelState[2] = {}; renderLevelForm();
     if (categories.length !== 1)
       document.querySelectorAll('#frm-cat-wrap .cat-pill').forEach(b => { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); });
     unlock();
@@ -1340,6 +1403,7 @@ function renderRegistrations() {
         ${secure && r.status === 'approved' && !r.paid && r.payDeadline ? `<div class="reg-meta${overdue(r) ? ' d-overdue' : ''}">${t('admin.payBy', { at: fmtDeadline(r.payDeadline) })}</div>` : ''}
         ${r.status === 'waitlist' ? `<div class="reg-meta">${t('reg.waitPos', { n: waitlistOf(r.category).indexOf(r) + 1 })}</div>` : ''}
         ${r.receiptAt && !r.paid ? `<div class="reg-meta">${t('admin.receipt')} <button type="button" class="reg-btn" onclick="showReceipt('${escH(r.id)}')">${t('admin.viewReceipt')}</button></div>` : ''}
+        ${r.about ? `<div class="reg-meta lv-lines">${levelLine(r, 1)}${levelLine(r, 2)}</div>` : ''}
         ${secure && !cardHold && r.status === 'approved' ? `<div class="reg-meta d-pay-players">${[1, 2].map(n => `<span class="d-pay-player">
           <label class="d-paid-toggle"><input type="checkbox" ${r[`paid${n}`] || (r.paid && r[`paid${n}`] === undefined) ? 'checked' : ''} aria-label="${escH(t('admin.paidFor', { pair: r[`p${n}`] }))}" onchange="setRegPaid('${r.id}',this.checked,${n})"/> ${escH(r[`p${n}`])}</label>
           ${r[`receiptAt${n}`] && !r[`paid${n}`] ? `<button type="button" class="reg-btn" onclick="showReceipt('${escH(r.id)}',${n})">🧾 ${t('admin.viewReceipt')}</button>` : ''}</span>`).join('')}</div>` : ''}
@@ -1500,6 +1564,7 @@ window.previewRegNote = previewRegNote;
 function renderRegisterPage() {
   document.getElementById('frm-email-row')?.classList.toggle('h', !secure);
   document.getElementById('frm-email2-row')?.classList.toggle('h', !secure);
+  renderLevelForm();
   renderInfoCards();
   const closedMsg = document.getElementById('reg-closed-msg');
   const formWrap  = document.getElementById('reg-form-wrap');
@@ -4855,6 +4920,7 @@ function renderAllInner() {
 
 // ============ EXPOSE GLOBALS ============
 Object.assign(window, {
+  setLevel,
   signWaiver, copySignLink, showWaivers, setWaiverPw,
   adminClick, selectLoginRole, tryLogin, closeLogin, inviteTM, removeTM, resetLoginPw, setCatOrder, setKoSplit, enterCard, uploadReceipt, showReceipt,
   openStartModal, closeStartModal, confirmStartTournament,

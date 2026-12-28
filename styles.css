@@ -1193,3 +1193,15 @@ body:lang(he) { letter-spacing: 0; }
 /* Each player pays for themself */
 .d-pay-players { display: flex; gap: 16px; flex-wrap: wrap; }
 .d-pay-player { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
+
+/* "Tell us about your level" */
+.lv-sub { font-size: 13px; opacity: .75; margin: -2px 0 10px; }
+.lv-cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.lv-card { border: 1px solid var(--border, #e5e5e5); border-radius: 14px; padding: 12px; display: grid; gap: 10px; background: var(--card, #fff); }
+.lv-who { font-weight: 700; }
+.lv-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.lv-chip { border: 1px solid var(--border, #ddd); background: transparent; border-radius: 999px; padding: 8px 12px; font: inherit; font-size: 14px; cursor: pointer; color: inherit; }
+.lv-chip.on { background: var(--primary, #5b2d8e); border-color: var(--primary, #5b2d8e); color: var(--on-primary, #fff); }
+.lv-field { display: grid; gap: 4px; font-size: 13px; }
+.lv-lines { display: grid; gap: 2px; }
+.lv-line { font-size: 13px; }
