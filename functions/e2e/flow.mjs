@@ -161,7 +161,7 @@ async function steps(type, ctx) {
   // ── A full category: the next pair goes to the waitlist; the manager can reject ──
   const tRef0 = adb.doc(`tournaments/${tId}`);
   const cats0 = (await tRef0.get()).data().categories;
-  await tRef0.update({ categories: cats0.map((c, i) => i ? c : { ...c, maxPairs: 1 }) });
+  await tRef0.update({ categories: cats0.map((c, i) => i ? c : { ...c, cfg: { ...c.cfg, maxPairs: 1 } }) });
   const p3 = await open();
   await p3.goto(`${BASE}/index.html?t=${tId}`);
   for (const [f, v] of [['#frm-p1', 'עוז'], ['#frm-p2', 'טל'], ['#frm-phone', '0541113333'], ['#frm-email', 'o@test.co'], ['#frm-email2', 't@test.co']]) await p3.fill(f, v);
