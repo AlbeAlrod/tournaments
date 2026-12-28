@@ -2,7 +2,7 @@
 // Sign-in is Firebase Auth (email + password); every write is checked by firestore.rules
 // against the custom claims set by the inviteManager Cloud Function.
 import { fbApp, db, EMU, escH as esc, doc, getDoc, setDoc, updateDoc, serverTimestamp, applyTheme, applyBrandFonts } from './common.js?v=78';
-import { collection, getDocs, query, where, getCountFromServer, arrayUnion, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js';
+import { collection, getDocs, query, where, getCountFromServer, arrayUnion } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js';
 import { initializeAuth, connectAuthEmulator, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, indexedDBLocalPersistence, browserLocalPersistence }
   from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js';
 import { setAppIcon, canInstall, install } from './appicon.js?v=1';
@@ -171,9 +171,13 @@ async function resetPw() {
   await sendPasswordResetEmail(auth, email).catch(() => {});
   showErr('lg-err', 'אם המייל רשום, נשלח אליו קישור לאיפוס סיסמה.');
 }
-const logout = () => { pendingUnsub?.(); pendingUnsub = null; return signOut(auth); };
+const logout = () => { clearTimeout(pendingTimer); return signOut(auth); };
 // Back to the app after a while: refresh the club's tournament list.
-document.addEventListener('visibilitychange', () => { if (!document.hidden && clubId && auth.currentUser) loadTournaments(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !auth.currentUser) return;
+  if (clubId) loadTournaments();
+  if (claims.role === 'super') loadPending().catch(() => {});
+});
 
 onAuthStateChanged(auth, async u => {
   mark('auth state');
@@ -275,14 +279,14 @@ async function loadSuper() {
   showTab(clubs.length ? 'club' : 'system');
 }
 
-// Live: a tournament a club opens shows up here at once, also in the app left open in the background.
-let pendingUnsub = null;
-function loadPending() {
-  pendingUnsub?.();
-  return new Promise(resolve => {
-    pendingUnsub = onSnapshot(query(collection(db, 'tournaments'), where('approval', '==', 'pending')),
-      snap => { renderPending(snap.docs.map(d => ({ id: d.id, ...d.data() }))); resolve(); }, () => resolve());
-  });
+// Fresh on sign-in, whenever the app comes back to the foreground, and every minute while open.
+// (Not a live listener: with long polling the Firestore SDK hit an internal assertion.)
+let pendingTimer = null;
+async function loadPending() {
+  const snap = await getDocs(query(collection(db, 'tournaments'), where('approval', '==', 'pending')));
+  renderPending(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+  clearTimeout(pendingTimer);
+  pendingTimer = setTimeout(() => { if (!document.hidden && claims.role === 'super') loadPending().catch(() => {}); }, 60000);
 }
 function renderPending(rows) {
   const cName = id => clubs.find(c => c.id === id)?.name || id;
@@ -308,6 +312,7 @@ async function setApproval(id, approval) {
   try {
     await updateDoc(doc(db, 'tournaments', id), { approval, reviewedAt: serverTimestamp() });
     toast({ approved: 'הטורניר פורסם', rejected: 'הטורניר נדחה', archived: 'הטורניר הוסר' }[approval]);
+    if (claims.role === 'super') loadPending().catch(() => {});
     if (clubId) await loadTournaments();
   } catch (e) { toast('הפעולה נכשלה'); }
 }
