@@ -81,7 +81,8 @@ async function steps(type, ctx) {
   await panel.click('button:has-text("יצירה")');
   await panel.waitForSelector(`#t-list :text("${name}")`);
   const tId = (await until(async () => (await adb.collection('tournaments').where('meta.name', '==', name).get()).docs[0], 'tournament doc')).id;
-  await adb.doc(`tournaments/${tId}`).update({ 'meta.price': '100', 'meta.paymentLink': 'https://pay.example/x' });
+  await adb.doc(`tournaments/${tId}`).update({ 'meta.price': '100', 'meta.paymentLink': 'https://pay.example/x',
+    'meta.rules': '- ההגעה עד 8:30\n- ביטול עד 48 שעות', 'meta.regNote': 'נתראה בחוף' });
   log('created', tId);
 
   // ── Public list: no ?club= opens the only club; / goes to the list ──
@@ -105,6 +106,12 @@ async function steps(type, ctx) {
   await player.selectOption('#frm-level .lv-card >> nth=1 >> select', 'D');
   await player.fill('#frm-level .lv-card >> nth=1 >> textarea', 'משחק שנה בחוף');
   if (await player.locator('#frm-cat-wrap .cat-pill >> nth=0').isVisible()) await player.click('#frm-cat-wrap .cat-pill >> nth=0');
+  // Rules exist → must be accepted; the one-line club note shows as text.
+  await player.waitForSelector('#reg-rules summary:has-text("תקנון")');
+  await player.waitForSelector('#reg-note .note-plain:has-text("נתראה בחוף")');
+  await player.click('#frm-submit');
+  await player.waitForSelector('#frm-rules-err:not(.h)');
+  await player.check('#frm-rules');
   await player.click('#frm-submit');
   await player.waitForSelector('#reg-receipt :text("ספאם")');
   const regId = (await until(async () => (await adb.collection(`tournaments/${tId}/registrations`).get()).docs[0], 'registration')).id;
@@ -131,8 +138,16 @@ async function steps(type, ctx) {
   await player.setInputFiles('input[type=file][onchange^="uploadReceipt"]', { name: 'pay.png', mimeType: 'image/png', buffer: PNG });
   await until(async () => (await adb.doc(`tournaments/${tId}/registrations/${regId}`).get()).data().receiptAt1, 'receiptAt1');
 
+  // ── Player 2 opens the personal mail link on another device and uploads their own ──
+  const key = (await adb.doc(`tournaments/${tId}/registrations/${regId}/private/contact`).get()).data().key;
+  const p2 = await open();
+  await p2.goto(`${BASE}/index.html?t=${tId}&my=${regId}&k=${key}&p=2#register`);
+  await p2.waitForSelector('.d-pay-player.me');
+  await p2.setInputFiles('.d-pay-player.me input[type=file]', { name: 'pay2.png', mimeType: 'image/png', buffer: PNG });
+  await until(async () => (await adb.doc(`tournaments/${tId}/registrations/${regId}`).get()).data().receiptAt2, 'receiptAt2');
+
   // ── Manager views it in-page and marks paid ──
-  await mgr.click('button:has-text("צפייה")');
+  await mgr.click('button:has-text("צפייה") >> nth=0');
   await mgr.waitForSelector('body > div img[src^="data:image/jpeg"]');
   await mgr.click('body > div img[src^="data:image/jpeg"]');
   // Each player pays for themself: one tick tells that player; both make the pair paid.
@@ -142,6 +157,30 @@ async function steps(type, ctx) {
   await mgr.check('.d-pay-players .d-paid-toggle input >> nth=1');
   await until(async () => (await adb.doc(`tournaments/${tId}/registrations/${regId}`).get()).data().paid === true, 'paid');
   await until(async () => (await mailKinds(tId)).filter(k => k === 'paid').length === 2, 'paid mail to both');
+
+  // ── A full category: the next pair goes to the waitlist; the manager can reject ──
+  const tRef0 = adb.doc(`tournaments/${tId}`);
+  const cats0 = (await tRef0.get()).data().categories;
+  await tRef0.update({ categories: cats0.map((c, i) => i ? c : { ...c, maxPairs: 1 }) });
+  const p3 = await open();
+  await p3.goto(`${BASE}/index.html?t=${tId}`);
+  for (const [f, v] of [['#frm-p1', 'עוז'], ['#frm-p2', 'טל'], ['#frm-phone', '0541113333'], ['#frm-email', 'o@test.co'], ['#frm-email2', 't@test.co']]) await p3.fill(f, v);
+  for (const n of [0, 1]) { await p3.click(`#frm-level .lv-card >> nth=${n} >> .lv-chip >> nth=0`); await p3.selectOption(`#frm-level .lv-card >> nth=${n} >> select`, 'B'); }
+  await p3.check('#frm-rules');
+  await p3.click('#frm-submit');
+  const wl = await until(async () => (await tRef0.collection('registrations').where('p1', '==', 'עוז').get()).docs[0], 'waitlist reg');
+  assert.equal(wl.data().status, 'waitlist');
+  await mgr.click('#page-registrations .reg-row:has-text("עוז") button[onclick*="\'rejected\'"]');
+  await until(async () => (await wl.ref.get()).data().status === 'rejected', 'rejected');
+  await until(async () => (await mailKinds(tId)).includes('rejected'), 'rejected mail');
+  await tRef0.update({ categories: cats0 });
+
+  // ── Settings: a usual points target fills switches and minutes ──
+  await mgr.click('#tab-settings');
+  const pts = mgr.locator('#page-settings input[list="score-presets"] >> nth=0');
+  await pts.fill('15');
+  await pts.dispatchEvent('change');
+  await until(async () => /"change":5/.test(JSON.stringify((await tRef0.get()).data().categories)) && /"dur":15/.test(JSON.stringify((await tRef0.get()).data().categories)), 'preset 15 → 5 / 15');
 
   // ── Tournament day: build pools from approved pairs, start, enter a score ──
   const tRef = adb.doc(`tournaments/${tId}`);
