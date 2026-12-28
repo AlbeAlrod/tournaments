@@ -110,6 +110,8 @@ const logoData = {};   // form prefix → uploaded logo (data URL)
 // Club look: brand = { primary, secondary, logo, fonts } on clubs/{id}. New tournaments copy it.
 // A personal accent the super-admin set for this manager only (users/{uid}.accent); replaces the club's main color for them.
 let myAccent = '';
+try { myAccent = localStorage.getItem('myAccent') || ''; } catch (_) {}   // no yellow flash before sign-in resolves
+if (myAccent) applyTheme(myAccent, '#000000', {});
 function applyBrand(b = {}) {
   brand = b;
   if (b.primary || myAccent) applyTheme(myAccent || b.primary, b.secondary, { hasLogo: !!b.logo, neutralText: b.neutralText });
@@ -184,11 +186,11 @@ onAuthStateChanged(auth, async u => {
   $('screen-login').classList.toggle('h', staff);
   $('screen-app').classList.toggle('h', !staff);
   if (u && !staff) showErr('lg-err', 'לחשבון הזה אין הרשאת ניהול. בקשו הזמנה ממנהל המועדון.');
-  if (!staff) return;
+  if (!staff) { try { localStorage.removeItem('myAccent'); } catch (_) {} return; }
   $('who').textContent = `${u.email} · ${ROLE[claims.role]}`;
   try { myAccent = (await getDoc(doc(db, 'users', u.uid))).data()?.accent || ''; } catch (_) { myAccent = ''; }
   try { myAccent ? localStorage.setItem('myAccent', myAccent) : localStorage.removeItem('myAccent'); } catch (_) {}
-  if (myAccent) applyBrand(brand);
+  applyBrand(brand);   // personal accent on, or back to the club color
   renderPush();
   const seen = httpsCallable(fns, 'appSeen')({ standalone }).catch(() => {});
   if (claims.role === 'super') seen.then(loadMgrStatus);   // after this visit is recorded

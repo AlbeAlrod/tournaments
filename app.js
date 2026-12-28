@@ -618,10 +618,17 @@ function applySecureRole(role) {
   if (firebaseReady) { refreshAdmin(); rerender(); }   // before boot, renderAll picks the role up
 }
 
+// A personal accent the super-admin set for this manager (users/{uid}.accent): only on their screen.
+let userAccent = '';
+try { userAccent = localStorage.getItem('myAccent') || ''; } catch (_) {}
 async function watchSecureAuth() {
   const [m, auth] = await secAuth();
   m.onAuthStateChanged(auth, async u => {
     if (u) applySecureRole(securePerm((await u.getIdTokenResult()).claims));
+    let acc = '';
+    if (u) try { acc = (await getDoc(doc(db, 'users', u.uid))).data()?.accent || ''; } catch (_) {}
+    try { acc ? localStorage.setItem('myAccent', acc) : localStorage.removeItem('myAccent'); } catch (_) {}
+    if (acc !== userAccent) { userAccent = acc; applyTheme(userAccent || meta.primaryColor, meta.secondaryColor); }
   });
 }
 
@@ -4653,7 +4660,7 @@ function catNumField(label, ci, key, val, min, max) {
 function updateMeta(key, val) {
   meta[key] = val;
   if (key==='primaryColor' || key==='secondaryColor') {
-    applyTheme(meta.primaryColor, meta.secondaryColor);
+    applyTheme(userAccent || meta.primaryColor, meta.secondaryColor);
     applyGroupColors();
   }
   if (key==='name') {
@@ -4931,7 +4938,7 @@ function renderAll() {
 }
 // Everything outside the pages: theme, logo, header, phase classes, sponsors, admin bar.
 function renderChrome() {
-  applyTheme(meta.primaryColor, meta.secondaryColor);
+  applyTheme(userAccent || meta.primaryColor, meta.secondaryColor);
   applyGroupColors();
   applyLogo(meta.logoUrl);
   document.getElementById('header-name').textContent = meta.name||t('common.tournament');
