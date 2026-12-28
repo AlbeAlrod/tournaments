@@ -315,5 +315,5 @@ export const listWaivers = onCall(async req => {
 });
 
 export { mailOnRegistrationCreated, mailOnRegistrationUpdated, mailOnTournamentCreated } from './mail.js';
-export { pushKey, savePushSub, deletePushSub, pushOnRegistration, pushOnReceipt, appSeen, managersStatus } from './push.js';
+export { pushKey, savePushSub, deletePushSub, pushOnRegistration, pushOnReceipt, pushOnTournamentCreated, appSeen, managersStatus } from './push.js';
 export { hypReturn, captureOnApprove } from './pay.js';

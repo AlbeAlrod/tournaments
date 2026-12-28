@@ -41,17 +41,17 @@ export const deletePushSub = onCall({ region }, async req => {
   return { ok: true };
 });
 
-// Everyone who manages this tournament's club / branch, plus the super-admins.
-async function notify(t, tId, title, body) {
+// Everyone who manages this tournament's club / branch, plus the super-admins (onlySuper: just them).
+async function notify(t, tId, title, body, { onlySuper = false, url } = {}) {
   const db = getFirestore();
   const [club, sup] = await Promise.all([
-    db.collection('pushSubs').where('club', '==', t.clubId || '-').get(),
+    onlySuper ? { docs: [] } : db.collection('pushSubs').where('club', '==', t.clubId || '-').get(),
     db.collection('pushSubs').where('role', '==', 'super').get(),
   ]);
   const subs = new Map([...club.docs, ...sup.docs]
     .filter(d => d.data().role !== 'branch' || d.data().branch === t.branchId).map(d => [d.id, d]));
   const k = keys();
-  const payload = JSON.stringify({ title, body, url: `${SITE_URL.value().replace(/\/$/, '')}/index.html?t=${encodeURIComponent(tId)}#registrations` });
+  const payload = JSON.stringify({ title, body, url: url || `${SITE_URL.value().replace(/\/$/, '')}/index.html?t=${encodeURIComponent(tId)}#registrations` });
   await Promise.all([...subs.values()].map(async d => {
     let ok = false;
     if (k) {
@@ -109,4 +109,13 @@ export const managersStatus = onCall({ region }, async req => {
   return { managers: users.docs.map(d => { const u = d.data(); return {
     email: u.email || '', role: u.role || '', club: u.club || '', branch: u.branch || '',
     installed: ms(u.installedAt), lastSeen: Math.max(ms(u.lastSeen), signIn[d.id] || 0), push: pushes[d.id] || 0 }; }) };
+});
+
+// A club opened a tournament that waits for approval: tell the super-admins.
+export const pushOnTournamentCreated = onDocumentCreated({ document: 'tournaments/{tId}', secrets: [VAPID], region }, async ev => {
+  const t = ev.data?.data();
+  if (t?.secure !== true || t.approval !== 'pending') return;
+  const club = (await getFirestore().doc(`clubs/${t.clubId}`).get()).data();
+  await notify(t, ev.params.tId, 'טורניר חדש ממתין לאישור', `${t.meta?.name || ''} · ${club?.name || t.clubId}`,
+    { onlySuper: true, url: `${SITE_URL.value().replace(/\/$/, '')}/club.html` });
 });
