@@ -5,7 +5,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 import { pickImage, attachDropZone } from "./uploader.js?v=73";
 import { mountNav } from './nav.js?v=5';
-import { t, initLang, setLang, getLang, applyStatic, fmtDate, tRound, tSlot } from './i18n.js?v=97';
+import { t, initLang, setLang, getLang, applyStatic, fmtDate, tRound, tSlot } from './i18n.js?v=98';
 // Same Firebase config as below, so common.js's initializeApp returns this app (no duplicate).
 import { onColor, applyBrandFonts, EMU } from './common.js?v=79';
 import { buildDE, deDeps, resolveDE } from './core/de.js?v=1';
@@ -1120,7 +1120,7 @@ const levelLine = (r, n) => { const a = r.about?.[n - 1]; if (!a) return '';
   const where = a.w === 'club' ? (clubName || t('lvl.ourClub')) : a.w === 'other' ? a.club : t('lvl.noneShort');
   return `<div class="lv-line"><b>${escH(r[`p${n}`])}</b>: ${escH(where)} · ${t('lvl.level')} ${escH(a.level)}${a.why ? ` · <i>"${escH(a.why)}"</i>` : ''}</div>`; };
 
-const REG_FIELDS = { p1: 'frm-p1', p2: 'frm-p2', phone: 'frm-phone', email: 'frm-email', email2: 'frm-email2', level: 'frm-level', cat: 'frm-cat-wrap', rules: 'frm-rules' };
+const REG_FIELDS = { cat: 'frm-cat-wrap', p1: 'frm-p1', p2: 'frm-p2', phone: 'frm-phone', email: 'frm-email', email2: 'frm-email2', level: 'frm-level', rules: 'frm-rules' };
 function renderRegErrors() {
   Object.entries(REG_FIELDS).forEach(([k, id]) => {
     const msg = regErrors[k] ? regErrors[k]() : '';
@@ -1630,7 +1630,7 @@ function renderRegisterPage() {
   mountRegWaiver();
   renderMyReg();
   renderReceipt();
-  if (sub) sub.innerHTML = meta.name ? t('reg.subtitle', { name: `<bdi>${escH(meta.name)}</bdi>` }) : '';
+  if (sub) sub.textContent = '';   // the name is already in the header
   const catWrap = document.getElementById('frm-cat-wrap');
   if (catWrap) {
     // Live snapshots re-render this page: keep the category the user already picked.

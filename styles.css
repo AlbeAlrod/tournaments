@@ -1226,7 +1226,8 @@ body:lang(he) { letter-spacing: 0; }
 .d-pay-player.me { outline: 2px solid var(--primary); border-radius: 10px; padding: 6px 8px; }
 
 .lv-accept { display: flex; gap: 8px; align-items: center; font-weight: 500; cursor: pointer; }
-.lv-accept input { width: 20px; height: 20px; accent-color: var(--primary); }
+.lv-accept { min-height: 44px; }
+.lv-accept input { width: 24px; height: 24px; flex: none; accent-color: var(--primary); }
 .note-plain { padding: 10px 14px; }
 
 /* ══════════════════════════════════════════════════════════════════════
