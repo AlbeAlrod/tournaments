@@ -1631,7 +1631,7 @@ function renderRegisterPage() {
   }
   const noteEl = document.getElementById('reg-note');
   if (noteEl) {
-    const has = !!String(meta.regNote || '').trim(), open = noteEl.querySelector('details')?.open;
+    const has = false, open = noteEl.querySelector('details')?.open;
     noteEl.className = 'reg-note md' + (has ? '' : ' h');
     noteEl.innerHTML = has ? mdNote(meta.regNote, t('reg.rulesSummary')) : '';
     if (open && has) noteEl.querySelector('details')?.setAttribute('open', '');
@@ -4379,16 +4379,6 @@ function renderSettings() {
         <input class="text-inp" id="wpw-new" type="password" dir="ltr" placeholder="סיסמת צפייה חדשה" autocomplete="new-password" style="width:170px"/>
         <button class="add-cat-btn" onclick="setWaiverPw()">שמירה</button>
       </div></div>` : ''}`}
-    <div class="sett-row" style="flex-direction:column;align-items:stretch;padding-top:16px">
-      <div class="sett-label">
-        <span class="sett-name">${t('settings.regNote')}</span>
-        <span class="sett-desc">${t('settings.regNoteDesc')} ${t('settings.regNoteHelp')}</span>
-      </div>
-      <textarea class="text-inp reg-note-editor" dir="auto" aria-label="${t('settings.regNote')}"
-        oninput="previewRegNote(this)" onchange="updateMeta('regNote',this.value)"
-        placeholder="${t('settings.regNotePh')}">${escH(meta.regNote)}</textarea>
-      <div class="reg-note md reg-note-preview"></div>
-    </div>
     <div class="sett-row" style="flex-direction:column;align-items:stretch;padding-top:16px">
       <div class="sett-label">
         <span class="sett-name">${t('settings.rules')}</span>

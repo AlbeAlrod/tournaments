@@ -88,6 +88,8 @@ input[type=color].form-input { padding: 4px; height: 44px; }
 .logo-row { display: flex; align-items: center; gap: 10px; }
 .logo-prev { height: 44px; max-width: 120px; object-fit: contain; border: 1px solid var(--border); border-radius: 8px; padding: 4px; background: #fff; }
 .link-btn { background: none; border: none; color: var(--primary-text); font: inherit; font-size: 13px; cursor: pointer; padding: 8px 0 0; }
+.hub-btns { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 14px; }
+.hub-btns a.mini { text-decoration: none; }
 </style>
 </head>
 <body>
@@ -178,8 +180,10 @@ catch (_) { document.getElementById('screen-login').classList.remove('h'); }
 
       <div class="box">
         <h2>טורנירים</h2>
-        <p class="muted">דף הטורנירים הציבורי: <a id="hub-link" target="_blank" rel="noopener"></a>
-          <button class="mini" onclick="copyText(document.getElementById('hub-link').href)">העתקה</button></p>
+        <div class="hub-btns">
+          <a class="mini" id="hub-link" target="_blank" rel="noopener">לדף הטורנירים הציבורי</a>
+          <button class="mini" onclick="copyText(document.getElementById('hub-link').href)">העתקת קישור</button>
+        </div>
         <div id="t-list"></div>
       </div>
 
@@ -234,6 +238,6 @@ catch (_) { document.getElementById('screen-login').classList.remove('h'); }
 </div>
 
 <div class="toast h" id="toast" role="status"></div>
-<script type="module" src="club.js?v=26"></script>
+<script type="module" src="club.js?v=27"></script>
 </body>
 </html>

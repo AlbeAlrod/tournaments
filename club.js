@@ -371,7 +371,7 @@ async function openClub(id) {
   // Say which club an invite is for: the manager gets access to THIS club only.
   $('invite-box').querySelector('h2').textContent = `${claims.role === 'branch' ? 'הזמנת מנהל לסניף' : 'הזמנת מנהל למועדון'} ${club.name || id}`;
   $('ec-wrap').classList.add('h');
-  $('hub-link').href = $('hub-link').textContent = new URL(`tournaments.html?club=${encodeURIComponent(id)}`, location.href).href;
+  $('hub-link').href = new URL(`tournaments.html?club=${encodeURIComponent(id)}`, location.href).href;
   applyBrand(club.brand);
   branches = bsnap.docs.map(d => ({ id: d.id, ...d.data() }));
   const mine = claims.role === 'branch' ? branches.filter(b => b.id === claims.branch) : branches;
