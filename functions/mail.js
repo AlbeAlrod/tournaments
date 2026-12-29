@@ -76,7 +76,7 @@ export function regMessage(kind, t, r, tId, n = 0, my = {}) {
 }
 
 export function regEvent(before, after) {
-  if (!before) return after.status === 'waitlist' ? 'waitlist' : 'received';
+  if (!before) return after.status === 'approved' ? 'approved' : after.status === 'waitlist' ? 'waitlist' : 'received';
   if (before.status !== after.status) {
     if (after.status === 'approved') return before.status === 'waitlist' ? 'promoted' : 'approved';
     if (after.status === 'waitlist') return 'backToWait';
