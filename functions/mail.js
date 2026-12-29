@@ -73,7 +73,7 @@ export function regMessage(kind, t, r, tId, n = 0, my = {}) {
     case 'backToWait': return ['עברתם לרשימת ההמתנה', [`ההרשמה של ${pair} עברה לרשימת ההמתנה בקטגוריה ${cat}.`, 'אם שילמתם ויש טעות, ענו למייל הזה או פנו למארגנים.'], view];
     case 'rejected': return ['ההרשמה לא אושרה', [`לצערנו ההרשמה של ${pair} לקטגוריה ${cat} לא אושרה.`, 'לשאלות אפשר לפנות למארגנים.'], view];
     case 'payReminder': return [`תזכורת: ${me ? 'התשלום שלך' : 'התשלום'} עוד לא התקבל`, [`${me ? `${esc(me)}, ` : ''}עוד לא קיבלנו ${me ? 'את התשלום שלך' : 'את התשלום'} עבור ${pair} בקטגוריה ${cat}.`,
-      `יש לשלם${by}. <b>אם התשלום לא יתקבל עד אז, ההרשמה תתבטל</b> והמקום יעבור לזוג הבא בתור.`, share, shot], pay];
+      `<b>${me ? 'יש לך' : 'יש לכם'} עוד ${my.hoursLeft === 1 ? 'שעה אחת' : `${my.hoursLeft || ''} שעות`} לשלם.</b> אם התשלום לא יתקבל בזמן, ההרשמה תתבטל והמקום יעבור לזוג הבא בתור.`, share, shot], pay];
     case 'paidOne': return ['התשלום שלך התקבל', [`התשלום של ${esc(n === 2 ? r.p2 : r.p1)} התקבל. תודה!`, `נשאר רק שגם ${esc(n === 2 ? r.p1 : r.p2)} ישלם/תשלם, ואז אתם רשומים לטורניר.`], view];
     case 'paid': return ['התשלום התקבל, אתם רשומים', withWa([`התשלום של ${pair} התקבל, ואתם רשומים לטורניר בקטגוריה ${cat}.`, 'נתראה במגרש!']), view];
     default: return null;
@@ -158,7 +158,7 @@ export async function sendPayReminders(now = Date.now()) {
       const c = (await rDoc.ref.collection('private').doc('contact').get()).data() || {};
       const to = c.email2 ? owe.map(n => [n === 2 ? c.email2 : c.email, n]) : c.email ? [[c.email, 0]] : [];
       for (const [email, n] of to) {
-        const [subject, lines, cta] = regMessage('payReminder', t, r, tDoc.id, n, { rId: rDoc.id, key: c.key });
+        const [subject, lines, cta] = regMessage('payReminder', t, r, tDoc.id, n, { rId: rDoc.id, key: c.key, hoursLeft: Math.max(1, Math.round((due - now) / 3600e3)) });
         await sendMail(email, `${subject} · ${t.meta?.name || ''}`, mailHtml(t, club, lines, cta), { kind: 'payReminder', tId: tDoc.id, rId: rDoc.id, player: n });
         sent++;
       }
