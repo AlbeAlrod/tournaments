@@ -267,3 +267,24 @@ test('setAccent: super sets a personal color on one manager; others cannot', asy
   assert.equal((await adb.doc('users/p-own').get()).data().accent, undefined);
   await signOut(auth);
 });
+
+test('a manager adds a pair by hand: approved at once, phone and mail optional', async () => {
+  const add = { tId: 'sec', p1: 'גל', p2: 'נועה', category: 'c2' };
+  await signOut(auth);
+  assert.equal(await code(call('addPairByManager', add)), 'functions/permission-denied');
+  await signInAs('other', { role: 'owner', club: 'other' });
+  assert.equal(await code(call('addPairByManager', add)), 'functions/permission-denied');
+  await signInAs('own', { role: 'owner', club: 'mentor' });
+  const { id } = await call('addPairByManager', add);
+  const r = (await adb.doc(`tournaments/sec/registrations/${id}`).get()).data();
+  assert.equal(r.status, 'approved');
+  assert.equal(r.byManager, true);
+  const withPhone = { ...add, p1: 'עדי', phone: '052-111-2222', email: 'adi@mail.com' };
+  const { id: id2 } = await call('addPairByManager', withPhone);
+  const { key, ...c } = (await adb.doc(`tournaments/sec/registrations/${id2}/private/contact`).get()).data();
+  assert.deepEqual(c, { phone: '0521112222', email: 'adi@mail.com' });
+  assert.equal(await code(call('addPairByManager', withPhone)), 'functions/already-exists');
+  assert.equal(await code(call('addPairByManager', { ...add, phone: '12' })), 'functions/invalid-argument');
+  assert.ok(await mailTo('adi@mail.com', 'approved'));   // the added pair hears it is in, with the pay link
+  await signOut(auth);
+});

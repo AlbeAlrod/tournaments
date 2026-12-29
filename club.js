@@ -276,8 +276,9 @@ async function loadSuper() {
   let last = ''; try { last = localStorage.getItem('club') || ''; } catch (_) {}
   const has = id => clubs.some(c => c.id === id);
   const want = [clubId, brandParam, last, 'mentor'].find(has) || clubs[0]?.id;
-  if (want) await openClub(want);
+  // Pick the tab before the club loads, so a tap on another tab meanwhile isn't undone.
   showTab(clubs.length ? 'club' : 'system');
+  if (want) await openClub(want);
 }
 
 // Fresh on sign-in, whenever the app comes back to the foreground, and every minute while open.

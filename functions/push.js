@@ -71,7 +71,7 @@ const catName = (t, r) => (t.categories || []).find(c => c.id === r.category)?.n
 
 export const pushOnRegistration = onDocumentCreated(opts, async ev => {
   const r = ev.data?.data(), t = r && await secureT(ev.params.tId);
-  if (!t) return;
+  if (!t || r.byManager) return;
   await notify(t, ev.params.tId, `${r.status === 'waitlist' ? 'נרשמו להמתנה' : 'הרשמה חדשה'} · ${t.meta?.name || ''}`,
     `${r.p1} ו${r.p2} · ${catName(t, r)}`);
 });

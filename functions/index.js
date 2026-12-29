@@ -206,6 +206,29 @@ export const registerPair = onCall({ secrets: [HYP] }, async req => {
   return { id: regRef.id, status, ...(payUrl && { payUrl }) };
 });
 
+// A manager adds a pair by hand (paid at the club, a phone call): approved at once; phone and mail optional.
+export const addPairByManager = onCall(async req => {
+  const { tId, category } = req.data || {};
+  const p1 = str(req.data?.p1, 30), p2 = str(req.data?.p2, 30);
+  const phoneRaw = str(req.data?.phone, 30), phone = phoneRaw ? normPhone(phoneRaw) : '';
+  const email = str(req.data?.email, 200).toLowerCase();
+  if (!p1 || !p2 || (phoneRaw && !phone) || (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))) fail('invalid-argument', 'input');
+  const t = await secureTournament(tId);
+  if (!canManage(req.auth?.token, t, tId)) fail('permission-denied', 'not-manager');
+  if (!(t.categories || []).some(c => c.id === category)) fail('invalid-argument', 'category');
+  const tRef = db.doc(`tournaments/${tId}`), idxRef = tRef.collection('private').doc('phones');
+  const regRef = tRef.collection('registrations').doc();
+  await db.runTransaction(async tx => {
+    const mine = phone ? (await tx.get(idxRef)).data()?.[phone] || [] : [];
+    if (mine.some(r => r.category === category)) fail('already-exists', 'duplicate');
+    tx.create(regRef, { p1, p2, category, status: 'approved', approvedAt: Date.now(), byManager: true,
+      paid: false, paid1: false, paid2: false, createdAt: FieldValue.serverTimestamp() });
+    tx.create(regRef.collection('private').doc('contact'), { ...(phone && { phone }), ...(email && { email }), key: randomBytes(12).toString('base64url') });
+    if (phone) tx.set(idxRef, { [phone]: [...mine, { id: regRef.id, category }] }, { merge: true });
+  });
+  return { id: regRef.id };
+});
+
 // The card page again, for a pair that left it or got a seat from the waitlist.
 export const hypPayLink = onCall({ secrets: [HYP] }, async req => {
   const { tId, regId } = req.data || {};

@@ -62,6 +62,8 @@ export function regMessage(kind, t, r, tId, n = 0, my = {}) {
   const price = String(t.meta?.price ?? '').trim();
   const share = `כל שחקן משלם על עצמו${me ? `: ${esc(me)}, הסכום שלך` : ', הסכום לשחקן'}${price ? ` הוא <b>${esc(price)}</b>` : ' מופיע בדף התשלום'}.`;
   const shot = `<b>חשוב: אחרי התשלום ${me ? 'שלחו' : 'כל אחד שולח'} לנו צילום מסך של הקבלה / אישור התשלום.</b> בלי צילום המסך לא נוכל לסמן ששילמתם.<br/><a href="${esc(mine)}"><b>להעלאת צילום המסך לחצו כאן</b></a>`;
+  const wa = /^https:\/\/chat\.whatsapp\.com\/[\w-]+\/?$/i.test(t.meta?.waGroup || '') ? `<b>הצטרפו לקבוצת הוואטסאפ של הטורניר:</b><br/><a href="${esc(t.meta.waGroup)}" style="display:inline-block;margin-top:8px;background:#25D366;color:#ffffff;padding:10px 20px;border-radius:10px;text-decoration:none;font-weight:bold">כניסה לקבוצת הוואטסאפ</a>` : '';
+  const withWa = lines => wa ? [...lines, wa] : lines;
   switch (kind) {
     case 'received': return ['קיבלנו את ההרשמה', [`ההרשמה של ${pair} לקטגוריה ${cat} התקבלה.`, 'היא ממתינה לאישור המנהל, ונעדכן אתכם כאן במייל. אין צורך לשלם עדיין.'], view];
     case 'waitlist': return ['נרשמתם לרשימת ההמתנה', [`הקטגוריה ${cat} מלאה, ולכן ${pair} ברשימת ההמתנה.`, 'אם יתפנה מקום נעדכן אתכם, ורק אז תתבקשו לשלם.'], view];
@@ -70,13 +72,13 @@ export function regMessage(kind, t, r, tId, n = 0, my = {}) {
     case 'backToWait': return ['עברתם לרשימת ההמתנה', [`ההרשמה של ${pair} עברה לרשימת ההמתנה בקטגוריה ${cat}.`, 'אם שילמתם ויש טעות, ענו למייל הזה או פנו למארגנים.'], view];
     case 'rejected': return ['ההרשמה לא אושרה', [`לצערנו ההרשמה של ${pair} לקטגוריה ${cat} לא אושרה.`, 'לשאלות אפשר לפנות למארגנים.'], view];
     case 'paidOne': return ['התשלום שלך התקבל', [`התשלום של ${esc(n === 2 ? r.p2 : r.p1)} התקבל. תודה!`, `נשאר רק שגם ${esc(n === 2 ? r.p1 : r.p2)} ישלם/תשלם, ואז אתם רשומים לטורניר.`], view];
-    case 'paid': return ['התשלום התקבל, אתם רשומים', [`התשלום של ${pair} התקבל, ואתם רשומים לטורניר בקטגוריה ${cat}.`, 'נתראה במגרש!'], view];
+    case 'paid': return ['התשלום התקבל, אתם רשומים', withWa([`התשלום של ${pair} התקבל, ואתם רשומים לטורניר בקטגוריה ${cat}.`, 'נתראה במגרש!']), view];
     default: return null;
   }
 }
 
 export function regEvent(before, after) {
-  if (!before) return after.status === 'waitlist' ? 'waitlist' : 'received';
+  if (!before) return after.status === 'approved' ? 'approved' : after.status === 'waitlist' ? 'waitlist' : 'received';
   if (before.status !== after.status) {
     if (after.status === 'approved') return before.status === 'waitlist' ? 'promoted' : 'approved';
     if (after.status === 'waitlist') return 'backToWait';
