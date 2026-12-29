@@ -288,3 +288,21 @@ test('a manager adds a pair by hand: approved at once, phone and mail optional',
   assert.ok(await mailTo('adi@mail.com', 'approved'));   // the added pair hears it is in, with the pay link
   await signOut(auth);
 });
+
+test('pay reminder: X hours before the deadline, once, only to players who have not paid', async () => {
+  process.env.SMTP_URL = 'none';
+  const { sendPayReminders } = await import('../mail.js');
+  const now = Date.now(), H = 3600e3;
+  await adb.doc('tournaments/remind').set({ ...T, meta: { ...T.meta, payRemindHours: 6 } });
+  const reg = (id, over, mails) => Promise.all([
+    adb.doc(`tournaments/remind/registrations/${id}`).set({ p1: 'א', p2: 'ב', category: 'c1', status: 'approved', approvedAt: now - 20 * H, paid: false, paid1: false, paid2: false, ...over }),
+    adb.doc(`tournaments/remind/registrations/${id}/private/contact`).set(mails)]);
+  await reg('due', { payDeadline: now + 3 * H, paid1: true }, { email: 'r1@x.co', email2: 'r2@x.co', key: 'k' });
+  await reg('early', { payDeadline: now + 10 * H }, { email: 'e1@x.co', key: 'k' });
+  await reg('late', { payDeadline: now - H }, { email: 'l1@x.co', key: 'k' });
+  assert.equal(await sendPayReminders(now), 1);          // only player 2 of 'due'
+  assert.ok(await mailTo('r2@x.co', 'payReminder'));
+  assert.equal(await sendPayReminders(now), 0);          // not twice
+  const log = await adb.collection('mailLog').where('kind', '==', 'payReminder').get();
+  assert.deepEqual(log.docs.map(d => d.data().to), ['r2@x.co']);
+});

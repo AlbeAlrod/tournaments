@@ -206,6 +206,8 @@ catch (_) { document.getElementById('screen-login').classList.remove('h'); }
           <div><label for="nt-pay">קישור תשלום (Arbox)</label><input class="form-input" id="nt-pay" dir="ltr" type="url"/></div>
           <div><label for="nt-hours">זמן לתשלום אחרי אישור (שעות)</label><input class="form-input" id="nt-hours" type="number" inputmode="numeric" min="1" value="24"/>
             <div class="muted" style="margin-top:4px">כמה שעות יש לזוג לשלם מרגע שאישרתם אותו.</div></div>
+          <div><label for="nt-remind">תזכורת תשלום במייל (שעות לפני הסוף)</label><input class="form-input" id="nt-remind" type="number" inputmode="numeric" min="0" value="6"/>
+            <div class="muted" style="margin-top:4px">מי שעוד לא שילם יקבל מייל שאם לא ישלם, ההרשמה תתבטל. 0 = בלי תזכורת.</div></div>
         </div>
         <button class="submit-btn" style="margin-top:14px" onclick="createTournament()">יצירה</button>
         <div id="nt-err" class="err h" role="alert"></div>
@@ -238,6 +240,6 @@ catch (_) { document.getElementById('screen-login').classList.remove('h'); }
 </div>
 
 <div class="toast h" id="toast" role="status"></div>
-<script type="module" src="club.js?v=28"></script>
+<script type="module" src="club.js?v=29"></script>
 </body>
 </html>

@@ -5,7 +5,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 import { pickImage, attachDropZone } from "./uploader.js?v=73";
 import { mountNav } from './nav.js?v=1';
-import { t, initLang, setLang, getLang, applyStatic, fmtDate, tRound, tSlot } from './i18n.js?v=95';
+import { t, initLang, setLang, getLang, applyStatic, fmtDate, tRound, tSlot } from './i18n.js?v=96';
 // Same Firebase config as below, so common.js's initializeApp returns this app (no duplicate).
 import { onColor, applyBrandFonts, EMU } from './common.js?v=79';
 import { buildDE, deDeps, resolveDE } from './core/de.js?v=1';
@@ -5089,6 +5089,10 @@ function renderSecurePwSection(container) {
       <span class="sett-desc">${t('settings.payDeadlineDesc')}</span></div>
       <div class="sett-ctrl"><input class="text-inp" type="number" inputmode="numeric" min="1" max="336" style="width:80px"
         value="${Number(meta.payDeadlineHours) || 24}" onchange="updateMeta('payDeadlineHours',Math.max(1,parseInt(this.value)||24))"/></div></div>
+    <div class="sett-row"><div class="sett-label"><span class="sett-name">${t('settings.payRemindHours')}</span>
+      <span class="sett-desc">${t('settings.payRemindDesc')}</span></div>
+      <div class="sett-ctrl"><input class="text-inp" type="number" inputmode="numeric" min="0" max="336" style="width:80px"
+        value="${Number(meta.payRemindHours ?? 6)}" onchange="updateMeta('payRemindHours',Math.max(0,parseInt(this.value)||0))"/></div></div>
     <div class="sett-section-title" style="margin-top:16px">${t('settings.tManagers')}</div>
     <p class="sett-desc">${t('settings.tManagersDesc')}</p>
     <div id="tm-list"><p class="d-muted">…</p></div>
