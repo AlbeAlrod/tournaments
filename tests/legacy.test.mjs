@@ -314,8 +314,8 @@ describe('generateScheduleForCat: 16 pairs, 4 groups, 4 courts, adv 2', () => {
     assert.equal(cs.sched.length, 24);
     assert.equal(Math.max(...cs.sched.map(g => g.si)), 5);
     assert.deepEqual(cs.ko.map(r => r.length), [4, 2, 1]);
-    // QF3/QF4 swapped so two pairs of one group can only meet in the final.
-    assert.deepEqual(cs.ko[0].map(g => `${g.a}-${g.b}`), ['A1-D2', 'B1-C2', 'D1-A2', 'C1-B2']);
+    // Two pairs of one group can only meet in the final.
+    assert.deepEqual(cs.ko[0].map(g => `${g.a}-${g.b}`), ['A1-C2', 'B1-D2', 'C1-A2', 'D1-B2']);
     assert.deepEqual(cs.ko.map(r => r[0].time), ['11:00', '11:30', '12:00']);
   });
   test('QF→SF uses cross pairing (QF1×QF4, QF2×QF3)', () => {
@@ -332,25 +332,26 @@ describe('generateScheduleForCat: 16 pairs, 4 groups, 4 courts, adv 2', () => {
   });
 });
 
-describe('KNOWN BUGS in the standard bracket', () => {
+describe('standard bracket: byes and group-mates', () => {
   test('non-power-of-2 qualifiers (3 groups × 2): padding slots are byes that advance their seed', () => {
     const { api, cs } = setup({ ...OLD_CFG, numGroups: 3, advPerGroup: 2 }, 12);
     api.buildCategory('c');
-    assert.deepEqual(cs.ko[0].map(g => g.isBye ? `bye ${g.a}` : `${g.a}-${g.b}`), ['bye A1', 'bye B1', 'C1-C2', 'A2-B2']);
+    assert.deepEqual(cs.ko[0].map(g => g.isBye ? `bye ${g.a}` : `${g.a}-${g.b}`), ['bye A1', 'bye B1', 'C1-A2', 'B2-C2']);
     assert.equal(cs.ko[0][0].time, undefined, 'byes get no court/time');
     playPools(api, cs);
     assert.equal(api.getKOWinner(cs.ko[0][0], 'c'), 'T1');
     assert.equal(cs.ko[1][0].a, 'T1');
-    // Still: two teams from the same group (C1, C2) meet in the first KO round.
-    assert.deepEqual([cs.ko[0][2].a, cs.ko[0][2].b], ['T9', 'T10']);
+    // No first-round game pairs two teams of one group.
+    assert.ok(cs.ko[0].filter(g => !g.isBye).every(g => g.seedA[0] !== g.seedB[0]));
   });
-  test('KNOWN BUG: with 16 qualifiers, seeds 1 and 2 (A1, B1) meet already in the QF', () => {
+  test('16 qualifiers: no group meets itself before the semifinals', () => {
     const { api, cs } = setup({ ...OLD_CFG, courts: 4, numGroups: 4, advPerGroup: 4 }, 16);
     api.buildCategory('c');
     assert.deepEqual(cs.ko.map(r => r.length), [8, 4, 2, 1]);
-    assert.deepEqual(cs.ko[0].slice(0, 2).map(g => `${g.a}-${g.b}`), ['A1-D4', 'B1-C4']);
+    assert.deepEqual(cs.ko[0].slice(0, 2).map(g => `${g.a}-${g.b}`), ['A1-C4', 'D2-B3']);
     api.updateKOForCat('c');
-    assert.deepEqual([cs.ko[1][0].a, cs.ko[1][0].b], ['A1/D4', 'B1/C4']);
+    assert.deepEqual([cs.ko[1][0].a, cs.ko[1][0].b], ['A1/C4', 'D2/B3']);
+    assert.ok(cs.ko[1].every(g => !g.a.split('/').some(x => g.b.split('/').some(y => x[0] === y[0]))));
   });
   test('adv < 1 → no KO', () => {
     const { api, cs } = setup({ ...OLD_CFG, advPerGroup: 0 }, 6);
