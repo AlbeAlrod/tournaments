@@ -1221,7 +1221,7 @@ const DICT = {
     'admin.addOverCap': 'This category is full. Add the pair anyway?',
     'admin.pairAdded': 'Pair added and approved',
     'settings.waGroup': 'Tournament WhatsApp group',
-    'settings.waGroupDesc': 'Create a WhatsApp group, choose "Invite via link" in its info, and paste the link here. Pairs that are in (approved and paid) get a join button on the site and in the 'you're registered' mail.',
+    'settings.waGroupDesc': 'Create a WhatsApp group, choose "Invite via link" in its info, and paste the link here. Pairs that are in (approved and paid) get a join button on the site and in the "you are registered" mail.',
     'settings.waGroupBad': 'Paste a group invite link starting with https://chat.whatsapp.com/',
     'reg.waGroup': 'Join the tournament WhatsApp group',
     'admin.regsBuiltNote':            'The tournament is built — approve/reject are closed. You can still mark payments and export CSV.',
