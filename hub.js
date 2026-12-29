@@ -10,6 +10,9 @@ const fmtDate = d => d ? new Date(d + 'T12:00:00').toLocaleDateString('he-IL', {
 let all = [], branches = [], fBranch = '', fLevel = '', showPast = false;
 const seatsLeft = {};   // tournament id → free seats over its capped categories
 
+// "100" → "₪100"; a price typed with its own currency stays as is.
+const fmtPrice = v => /^\d+([.,]\d+)?$/.test(String(v).trim()) ? `₪${String(v).trim()}` : String(v);
+
 function status(t) {
   if (t.meta?.phase === 'tournament') return ['live', 'הטורניר מתקיים'];
   if (t.meta?.phase === 'registration' && t.meta?.regOpen) {
@@ -37,7 +40,7 @@ function render() {
     return `<article class="t-card">
       <div class="t-date">${esc(fmtDate(t.meta?.eventDate))}</div>
       <h2>${esc(t.meta?.name)}</h2>
-      <div class="t-meta">${esc(bName(t.branchId))}${t.meta?.venue && t.meta.venue !== bName(t.branchId) ? ' · ' + esc(t.meta.venue) : ''}${t.meta?.price ? ` · ${esc(t.meta.price)} ₪ לזוג` : ''}</div>
+      <div class="t-meta">${esc(bName(t.branchId))}${t.meta?.venue && t.meta.venue !== bName(t.branchId) ? ' · ' + esc(t.meta.venue) : ''}${t.meta?.price ? ` · ${esc(fmtPrice(t.meta.price))} לשחקן` : ''}</div>
       <div class="t-cats">${(t.categories || []).map(c => `<span class="chip">${esc(c.name)}</span>`).join('')}</div>
       <div class="t-foot"><span class="st ${cls}">${txt}</span>
         ${canManage(t) ? `<a class="cta" href="${esc(href)}#manage">ניהול הטורניר</a>`

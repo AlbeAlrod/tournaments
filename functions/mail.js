@@ -60,7 +60,7 @@ export function regMessage(kind, t, r, tId, n = 0, my = {}) {
   const by = r.payDeadline ? ` עד <b>${esc(fmtWhen(r.payDeadline))}</b>` : '';
   // Each player pays only their own share, and uploads their own screenshot.
   const me = n === 2 ? r.p2 : n === 1 ? r.p1 : '';
-  const price = String(t.meta?.price ?? '').trim();
+  const price = String(t.meta?.price ?? '').trim().replace(/^\d+([.,]\d+)?$/, '₪$&');
   const share = `כל שחקן משלם על עצמו${me ? `: ${esc(me)}, הסכום שלך` : ', הסכום לשחקן'}${price ? ` הוא <b>${esc(price)}</b>` : ' מופיע בדף התשלום'}.`;
   const shot = `<b>חשוב: אחרי התשלום ${me ? 'שלחו' : 'כל אחד שולח'} לנו צילום מסך של הקבלה / אישור התשלום.</b> בלי צילום המסך לא נוכל לסמן ששילמתם.<br/><a href="${esc(mine)}"><b>להעלאת צילום המסך לחצו כאן</b></a>`;
   const wa = /^https:\/\/chat\.whatsapp\.com\/[\w-]+\/?$/i.test(t.meta?.waGroup || '') ? `<b>הצטרפו לקבוצת הוואטסאפ של הטורניר:</b><br/><a href="${esc(t.meta.waGroup)}" style="display:inline-block;margin-top:8px;background:#25D366;color:#ffffff;padding:10px 20px;border-radius:10px;text-decoration:none;font-weight:bold">כניסה לקבוצת הוואטסאפ</a>` : '';

@@ -1559,7 +1559,7 @@ function renderInfoCards() {
   const items = [
     ['date', fmtEventDate(meta.eventDate), 'bdi'],
     ['venue', meta.venue, 'bdi'],
-    ['price', meta.price, 'num'],   // "₪120" / "120 ש״ח" — isolated so the digits keep their place
+    ['price', /^\d+([.,]\d+)?$/.test(String(meta.price ?? '').trim()) ? `₪${String(meta.price).trim()}` : meta.price, 'num'],   // "₪120" / "120 ש״ח" — isolated so the digits keep their place
   ].filter(([, v]) => v && String(v).trim());
   const html = items.map(([ic, v, cls]) => `<span class="d-info-item"><span class="ic ic-${ic}" aria-hidden="true"></span><span class="${cls}">${escH(v)}</span>${ic === 'price' && secure ? ` <span>${t('reg.perPlayer')}</span>` : ''}</span>`).join('');
   ['reg-info-card', 'sched-info-card'].forEach(id => {
