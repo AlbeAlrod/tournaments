@@ -1,6 +1,6 @@
 // tournaments.html?club=<id> — public list of a club's approved tournaments, in the club's brand.
-import { db, escH as esc, doc, getDoc, applyTheme, applyBrandFonts } from './common.js?v=79';
-import { mountNav } from './nav.js?v=4';
+import { fbApp, db, EMU, escH as esc, doc, getDoc, applyTheme, applyBrandFonts } from './common.js?v=79';
+import { mountNav, isManagerDevice } from './nav.js?v=4';
 import { collection, getDocs, query, where } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js';
 
 let clubId = new URLSearchParams(location.search).get('club') || '';
@@ -40,11 +40,24 @@ function render() {
       <div class="t-meta">${esc(bName(t.branchId))}${t.meta?.venue && t.meta.venue !== bName(t.branchId) ? ' · ' + esc(t.meta.venue) : ''}${t.meta?.price ? ` · ${esc(t.meta.price)} ₪ לזוג` : ''}</div>
       <div class="t-cats">${(t.categories || []).map(c => `<span class="chip">${esc(c.name)}</span>`).join('')}</div>
       <div class="t-foot"><span class="st ${cls}">${txt}</span>
-        <a class="cta" href="${esc(href)}">${cls === 'open' ? 'להרשמה' : cls === 'wait' ? 'לרשימת ההמתנה' : cls === 'live' ? 'ללוח המשחקים' : 'לפרטים'}</a></div>
+        ${canManage(t) ? `<a class="cta" href="${esc(href)}#manage">ניהול הטורניר</a>`
+          : `<a class="cta" href="${esc(href)}">${cls === 'open' ? 'להרשמה' : cls === 'wait' ? 'לרשימת ההמתנה' : cls === 'live' ? 'ללוח המשחקים' : 'לפרטים'}</a>`}</div>
     </article>`;
   }).join('') : `<p class="empty">${showPast ? 'אין טורנירים קודמים להצגה.' : 'אין כרגע טורנירים קרובים. בקרוב יתפרסמו חדשים.'}</p>`;
   $('past-btn').textContent = showPast ? 'לטורנירים הקרובים' : 'טורנירים קודמים';
 }
+
+// The signed-in manager (only on a device that signed in to the panel) gets "manage" instead of "register".
+let claims = null;
+const canManage = t => !!claims && (claims.role === 'super'
+  || (claims.club === t.clubId && (claims.role === 'owner' || (claims.role === 'branch' && claims.branch === t.branchId)))
+  || claims.tid === t.id || !!claims.tours?.[t.id]);
+if (isManagerDevice()) (async () => {
+  const A = await import('https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js');
+  const auth = A.initializeAuth(fbApp, { persistence: [A.indexedDBLocalPersistence, A.browserLocalPersistence] });
+  if (EMU) A.connectAuthEmulator(auth, 'http://localhost:9099', { disableWarnings: true });
+  A.onAuthStateChanged(auth, async u => { claims = u ? (await u.getIdTokenResult()).claims : null; if (all.length) render(); });
+})().catch(() => {});
 
 Object.assign(window, {
   setBranch: v => { fBranch = v; render(); },

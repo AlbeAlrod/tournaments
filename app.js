@@ -63,6 +63,7 @@ let state = {};        // {[catId]: {roster:[], groups:[], sched:[], ko:[]}}
 let registrations = [];// [{id, p1, p2, phone, category, status, paid, createdAt}]
 let lastBuild = null;  // {at, phase, breaks, state} — doc field, one backup slot before each build
 
+let START_HASH = location.hash;
 let adminLevel = 0;    // 0=view  1=admin(scores in tournament)  2=manager(full in reg + scores)
 let admin = false;
 let superAdmin = false;
@@ -628,6 +629,8 @@ async function watchSecureAuth() {
   const [m, auth] = await secAuth();
   m.onAuthStateChanged(auth, async u => {
     if (u) applySecureRole(securePerm((await u.getIdTokenResult()).claims));
+    // Came from "ניהול הטורניר" on the club's list: open the registrations once the role is known.
+    if (u && admin && START_HASH === '#manage') { START_HASH = ''; if (meta.phase === 'registration') goPage('registrations'); }
     let acc = '';
     if (u) try { acc = (await getDoc(doc(db, 'users', u.uid))).data()?.accent || ''; } catch (_) {}
     try { acc ? localStorage.setItem('myAccent', acc) : localStorage.removeItem('myAccent'); } catch (_) {}
@@ -5248,7 +5251,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (si) si.value = myPairQ;
   renderAll();
 
-  const h = location.hash.slice(1);
+  const h0 = location.hash.slice(1);
+  const h = h0 === 'manage' && admin && meta.phase === 'registration' ? 'registrations' : h0;
   goPage(/^\w+$/.test(h) && document.getElementById('tab-' + h)?.offsetParent ? h
     : meta.phase === 'tournament' ? 'schedule' : meta.phase === 'built' ? 'standings' : admin ? 'registrations' : 'register');
 });
