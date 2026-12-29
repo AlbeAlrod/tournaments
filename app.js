@@ -63,6 +63,7 @@ let state = {};        // {[catId]: {roster:[], groups:[], sched:[], ko:[]}}
 let registrations = [];// [{id, p1, p2, phone, category, status, paid, createdAt}]
 let lastBuild = null;  // {at, phase, breaks, state} — doc field, one backup slot before each build
 
+let START_HASH = location.hash;
 let adminLevel = 0;    // 0=view  1=admin(scores in tournament)  2=manager(full in reg + scores)
 let admin = false;
 let superAdmin = false;
@@ -628,6 +629,8 @@ async function watchSecureAuth() {
   const [m, auth] = await secAuth();
   m.onAuthStateChanged(auth, async u => {
     if (u) applySecureRole(securePerm((await u.getIdTokenResult()).claims));
+    // Came from "ניהול הטורניר" on the club's list: open the registrations once the role is known.
+    if (u && admin && START_HASH === '#manage') { START_HASH = ''; if (meta.phase === 'registration') goPage('registrations'); }
     let acc = '';
     if (u) try { acc = (await getDoc(doc(db, 'users', u.uid))).data()?.accent || ''; } catch (_) {}
     try { acc ? localStorage.setItem('myAccent', acc) : localStorage.removeItem('myAccent'); } catch (_) {}
@@ -4658,12 +4661,10 @@ function renderCatItem(cat, ci, live) {
     <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border)">
       <div class="cat-sett-label" style="margin-bottom:8px">${t('settings.scoringRules')}</div>
       ${secure ? `<div class="toggle-row" style="border-bottom:none;padding-top:0">
-        <div class="sett-label toggle-label"><span class="sett-name">${t('settings.koSameAll')}</span>
-          <span class="sett-desc">${t('settings.koSameAllDesc')}</span></div>
+        <div class="sett-label toggle-label"><span class="sett-name">${t('settings.koSameAll')}</span></div>
         <label class="toggle-switch"><input type="checkbox" ${cfg.koSplit ? '' : 'checked'} onchange="setKoSplit(${ci},!this.checked)"/><span class="toggle-slider"></span></label>
       </div>` : ''}
       <datalist id="score-presets"><option value="21"></option><option value="18"></option><option value="15"></option><option value="11"></option></datalist>
-      <div class="sett-desc" style="margin-bottom:6px">${t('settings.presetsHint')}</div>
       <div class="srt-wrap"><table class="scoring-rules-tbl">
         <thead><tr><th>${t('settings.rules.stage')}</th><th>${t('settings.rules.pts')}</th><th>${t('settings.rules.switch')}</th>${showMin ? `<th>${t('settings.rules.min')}</th>` : ''}<th>${t('settings.rules.sets')}</th><th>${t('settings.rules.thirdPts')}</th></tr></thead>
         <tbody>
@@ -5248,7 +5249,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (si) si.value = myPairQ;
   renderAll();
 
-  const h = location.hash.slice(1);
+  const h0 = location.hash.slice(1);
+  const h = h0 === 'manage' && admin && meta.phase === 'registration' ? 'registrations' : h0;
   goPage(/^\w+$/.test(h) && document.getElementById('tab-' + h)?.offsetParent ? h
     : meta.phase === 'tournament' ? 'schedule' : meta.phase === 'built' ? 'standings' : admin ? 'registrations' : 'register');
 });
