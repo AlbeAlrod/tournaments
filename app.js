@@ -4,11 +4,12 @@ import {
   collection, addDoc, getDocs, updateDoc, deleteDoc, query, orderBy, FieldPath, runTransaction, deleteField, writeBatch
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 import { pickImage, attachDropZone } from "./uploader.js?v=73";
-import { mountNav } from './nav.js?v=3';
+import { mountNav } from './nav.js?v=4';
 import { t, initLang, setLang, getLang, applyStatic, fmtDate, tRound, tSlot } from './i18n.js?v=97';
 // Same Firebase config as below, so common.js's initializeApp returns this app (no duplicate).
 import { onColor, applyBrandFonts, EMU } from './common.js?v=79';
 import { buildDE, deDeps, resolveDE } from './core/de.js?v=1';
+import { koFirstRound } from './core/ko.js?v=1';
 import { waiverFor, waiverHTML, initWaiver, readWaiver, openSignDialog, closeSignDialog, openWaiverViewer } from './waiver.js?v=1';
 
 // ============ FIREBASE ============
@@ -2050,13 +2051,7 @@ function generateCoordinatedSchedule(){
     } else if(adv>=1 && ng>=1){
       const seeds=[]; for(let rank=1;rank<=adv;rank++) for(let g=0;g<ng;g++) seeds.push(`${String.fromCharCode(65+g)}${rank}`);
       let bs=1; while(bs<seeds.length) bs*=2; while(seeds.length<bs) seeds.push('TBD');
-      const rounds=[], first=[];
-      // Padding 'TBD' = no opponent: a bye, not a game that never resolves.
-      for(let i=0;i<bs/2;i++) first.push(seeds[bs-1-i]==='TBD'
-        ? {isBye:true,a:seeds[i],b:'',seedA:seeds[i],seedB:'',sa:'',sb:'',catId:cat.id}
-        : {a:seeds[i],b:seeds[bs-1-i],seedA:seeds[i],seedB:seeds[bs-1-i],sa:'',sb:'',catId:cat.id});
-      // 4 QFs: swap QF3/QF4 so the cross SF (QF1×QF4, QF2×QF3) never pairs a group with itself.
-      if(first.length===4 && !first.some(g=>g.isBye)) [first[2],first[3]]=[first[3],first[2]];
+      const rounds=[], first=koFirstRound(seeds, cat.id);   // group-mates meet as late as possible
       rounds.push(first);
       let m=first.length/2;
       while(m>=1){const rd=[]; for(let i=0;i<m;i++) rd.push({a:`W${i*2+1}`,b:`W${i*2+2}`,sa:'',sb:'',catId:cat.id}); rounds.push(rd); m=Math.floor(m/2);}
@@ -2510,15 +2505,7 @@ function generateScheduleForCat(catId) {
   const lastSi = scheduled.length ? Math.max(...scheduled.map(g=>g.si)) : 0;
   let rs = lastSi + 1;
 
-  const firstRound = [];
-  for (let i=0; i<bracketSize/2; i++) {
-    const aSeed = koSeeds[i], bSeed = koSeeds[bracketSize-1-i];
-    firstRound.push(bSeed === 'TBD'
-      ? { isBye:true, a:aSeed, b:'', seedA:aSeed, seedB:'', sa:'', sb:'', catId }
-      : { a:aSeed, b:bSeed, seedA:aSeed, seedB:bSeed, sa:'', sb:'', catId });
-  }
-  // 4 QFs: swap QF3/QF4 so the cross SF (QF1×QF4, QF2×QF3) never pairs a group with itself.
-  if (firstRound.length === 4 && !firstRound.some(g => g.isBye)) [firstRound[2], firstRound[3]] = [firstRound[3], firstRound[2]];
+  const firstRound = koFirstRound(koSeeds, catId);   // group-mates meet as late as possible
 
   firstRound.filter(g => !g.isBye).forEach((g, gi) => {
     g.court = (gi % nc) + 1;

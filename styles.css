@@ -1352,3 +1352,9 @@ body.games-hidden #sticky-cat { display: none; }
 .games-vis { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 0 0 14px;
   padding: 10px 14px; border-radius: 12px; background: rgba(255,255,255,.62); border: .5px solid rgba(255,255,255,.75); font-size: 14px; }
 .games-vis.off { background: color-mix(in srgb, #ff9f0a 14%, rgba(255,255,255,.7)); }
+
+/* Keep the bar pinned: no rubber-band drag of the page, no sideways scroll container on body */
+html { overscroll-behavior-y: none; }
+html body { overflow-x: clip; }
+.gnav { transition: opacity .2s, transform .25s cubic-bezier(.32,.72,0,1); will-change: transform; }
+body.typing .gnav { opacity: 0; pointer-events: none; transform: translate(-50%, 24px); }

@@ -31,6 +31,13 @@ export function mountNav({ active, club, tour } = {}) {
   if (!bar) { bar = Object.assign(document.createElement('nav'), { id: 'gnav', className: 'gnav' }); bar.setAttribute('aria-label', 'ניווט'); document.body.append(bar); }
   bar.innerHTML = '<span class="gnav-ind" aria-hidden="true"></span>' + items.map(([k, label, href]) => `<a href="${esc(href)}"${k === active ? ' class="on" aria-current="page"' : ''}${k === 'tour' && last?.name ? ` title="${esc(last.name)}"` : ''}>${ICON[k]}<span>${label}</span></a>`).join('');
   document.body.classList.add('has-gnav');
+  // While typing, the iPhone keyboard lifts the page: hide the bar instead of letting it float mid-screen.
+  if (!mountNav.kbd) {
+    mountNav.kbd = true;
+    const field = el => el?.matches?.('input:not([type=checkbox]):not([type=radio]):not([type=file]), textarea, select, [contenteditable]');
+    document.addEventListener('focusin', e => { if (field(e.target)) document.body.classList.add('typing'); });
+    document.addEventListener('focusout', () => setTimeout(() => { if (!field(document.activeElement)) document.body.classList.remove('typing'); }, 50));
+  }
   const ind = bar.querySelector('.gnav-ind');
   const place = a => { if (a) { ind.style.width = a.offsetWidth + 'px'; ind.style.transform = `translateX(${a.offsetLeft}px)`; ind.style.opacity = 1; } };
   requestAnimationFrame(() => { place(bar.querySelector('a.on')); requestAnimationFrame(() => bar.classList.add('ready')); });
