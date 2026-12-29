@@ -1343,3 +1343,12 @@ body.has-gnav { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 .gback svg { width: 18px; height: 18px; }
 @media print { .gnav, .gback { display: none; } }
 @media (prefers-reduced-motion: reduce) { .gnav.ready .gnav-ind { transition: none; } }
+
+/* Games hidden from the public */
+body.games-hidden :is(#page-standings, #page-schedule, #page-bracket) > * { display: none !important; }
+body.games-hidden :is(#page-standings, #page-schedule, #page-bracket)::before { content: attr(data-gh); display: block;
+  padding: 56px 20px; text-align: center; color: var(--text3); font-size: 17px; }
+body.games-hidden #sticky-cat { display: none; }
+.games-vis { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 0 0 14px;
+  padding: 10px 14px; border-radius: 12px; background: rgba(255,255,255,.62); border: .5px solid rgba(255,255,255,.75); font-size: 14px; }
+.games-vis.off { background: color-mix(in srgb, #ff9f0a 14%, rgba(255,255,255,.7)); }

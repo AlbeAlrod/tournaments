@@ -64,7 +64,6 @@ export function regMessage(kind, t, r, tId, n = 0, my = {}) {
   const share = `כל שחקן משלם על עצמו${me ? `: ${esc(me)}, הסכום שלך` : ', הסכום לשחקן'}${price ? ` הוא <b>${esc(price)}</b>` : ' מופיע בדף התשלום'}.`;
   const shot = `<b>חשוב: אחרי התשלום ${me ? 'שלחו' : 'כל אחד שולח'} לנו צילום מסך של הקבלה / אישור התשלום.</b> בלי צילום המסך לא נוכל לסמן ששילמתם.<br/><a href="${esc(mine)}"><b>להעלאת צילום המסך לחצו כאן</b></a>`;
   const wa = /^https:\/\/chat\.whatsapp\.com\/[\w-]+\/?$/i.test(t.meta?.waGroup || '') ? `<b>הצטרפו לקבוצת הוואטסאפ של הטורניר:</b><br/><a href="${esc(t.meta.waGroup)}" style="display:inline-block;margin-top:8px;background:#25D366;color:#ffffff;padding:10px 20px;border-radius:10px;text-decoration:none;font-weight:bold">כניסה לקבוצת הוואטסאפ</a>` : '';
-  const withWa = lines => wa ? [...lines, wa] : lines;
   switch (kind) {
     case 'received': return ['קיבלנו את ההרשמה', [`ההרשמה של ${pair} לקטגוריה ${cat} התקבלה.`, 'היא ממתינה לאישור המנהל, ונעדכן אתכם כאן במייל. אין צורך לשלם עדיין.'], view];
     case 'waitlist': return ['נרשמתם לרשימת ההמתנה', [`הקטגוריה ${cat} מלאה, ולכן ${pair} ברשימת ההמתנה.`, 'אם יתפנה מקום נעדכן אתכם, ורק אז תתבקשו לשלם.'], view];
@@ -74,8 +73,9 @@ export function regMessage(kind, t, r, tId, n = 0, my = {}) {
     case 'rejected': return ['ההרשמה לא אושרה', [`לצערנו ההרשמה של ${pair} לקטגוריה ${cat} לא אושרה.`, 'לשאלות אפשר לפנות למארגנים.'], view];
     case 'payReminder': return [`תזכורת: ${me ? 'התשלום שלך' : 'התשלום'} עוד לא התקבל`, [`${me ? `${esc(me)}, ` : ''}עוד לא קיבלנו ${me ? 'את התשלום שלך' : 'את התשלום'} עבור ${pair} בקטגוריה ${cat}.`,
       `<b>${me ? 'יש לך' : 'יש לכם'} עוד ${my.hoursLeft === 1 ? 'שעה אחת' : `${my.hoursLeft || ''} שעות`} לשלם.</b> אם התשלום לא יתקבל בזמן, ההרשמה תתבטל והמקום יעבור לזוג הבא בתור.`, share, shot], pay];
+    case 'waGroup': return ['קבוצת הוואטסאפ של הטורניר', [`הטורניר נבנה, ו${pair} משחקים בקטגוריה ${cat}.`, 'כל העדכונים ביום הטורניר יעברו בקבוצה.', wa], view];
     case 'paidOne': return ['התשלום שלך התקבל', [`התשלום של ${esc(n === 2 ? r.p2 : r.p1)} התקבל. תודה!`, `נשאר רק שגם ${esc(n === 2 ? r.p1 : r.p2)} ישלם/תשלם, ואז אתם רשומים לטורניר.`], view];
-    case 'paid': return ['התשלום התקבל, אתם רשומים', withWa([`התשלום של ${pair} התקבל, ואתם רשומים לטורניר בקטגוריה ${cat}.`, 'נתראה במגרש!']), view];
+    case 'paid': return ['התשלום התקבל, אתם רשומים', [`התשלום של ${pair} התקבל, ואתם רשומים לטורניר בקטגוריה ${cat}.`, 'נתראה במגרש!'], view];
     default: return null;
   }
 }
@@ -168,3 +168,23 @@ export async function sendPayReminders(now = Date.now()) {
 }
 export const payReminders = onSchedule({ schedule: 'every 15 minutes', timeZone: 'Asia/Jerusalem', region: 'europe-west1', secrets: [SMTP_URL] },
   () => sendPayReminders().then(() => {}));
+
+// When the tournament is built (or the group link is added after that), every approved pair gets the group link once.
+export const mailWaGroupOnBuild = onDocumentUpdated({ document: 'tournaments/{tId}', secrets: [SMTP_URL], region: 'europe-west1' }, async ev => {
+  const b = ev.data?.before.data(), t = ev.data?.after.data();
+  const link = t?.meta?.waGroup || '';
+  if (t?.secure !== true || !['built', 'tournament'].includes(t.meta?.phase) || !/^https:\/\/chat\.whatsapp\.com\/[\w-]+\/?$/i.test(link)) return;
+  if (b?.meta?.phase === t.meta.phase && b?.meta?.waGroup === link) return;
+  const db = getFirestore(), sentRef = ev.data.after.ref.collection('private').doc('waSent');
+  if ((await sentRef.get()).data()?.link === link) return;
+  await sentRef.set({ link, at: FieldValue.serverTimestamp() });
+  const club = (await db.doc(`clubs/${t.clubId}`).get()).data();
+  const regs = await ev.data.after.ref.collection('registrations').where('status', '==', 'approved').get();
+  for (const rDoc of regs.docs) {
+    const c = (await rDoc.ref.collection('private').doc('contact').get()).data() || {};
+    for (const [email, n] of [[c.email, c.email2 ? 1 : 0], [c.email2, 2]].filter(([e]) => e)) {
+      const [subject, lines, cta] = regMessage('waGroup', t, rDoc.data(), ev.params.tId, n, { rId: rDoc.id, key: c.key });
+      await sendMail(email, `${subject} · ${t.meta?.name || ''}`, mailHtml(t, club, lines, cta), { kind: 'waGroup', tId: ev.params.tId, rId: rDoc.id, player: n });
+    }
+  }
+});

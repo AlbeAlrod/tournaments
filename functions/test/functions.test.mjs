@@ -306,3 +306,19 @@ test('pay reminder: X hours before the deadline, once, only to players who have 
   const log = await adb.collection('mailLog').where('kind', '==', 'payReminder').get();
   assert.deepEqual(log.docs.map(d => d.data().to), ['r2@x.co']);
 });
+
+test('the WhatsApp group link goes out once, when the tournament is built', async () => {
+  const link = 'https://chat.whatsapp.com/Grp123';
+  await adb.doc('tournaments/wa').set({ ...T, meta: { ...T.meta, waGroup: link } });
+  await adb.doc('tournaments/wa/registrations/a').set({ p1: 'א', p2: 'ב', category: 'c1', status: 'approved' });
+  await adb.doc('tournaments/wa/registrations/a/private/contact').set({ email: 'wa1@x.co', email2: 'wa2@x.co', key: 'k' });
+  await adb.doc('tournaments/wa/registrations/b').set({ p1: 'ג', p2: 'ד', category: 'c1', status: 'pending' });
+  await adb.doc('tournaments/wa/registrations/b/private/contact').set({ email: 'wa3@x.co', key: 'k' });
+  await adb.doc('tournaments/wa').update({ 'meta.phase': 'built' });
+  assert.ok(await mailTo('wa1@x.co', 'waGroup'));
+  assert.ok(await mailTo('wa2@x.co', 'waGroup'));
+  await adb.doc('tournaments/wa').update({ 'meta.phase': 'tournament' });
+  await new Promise(r => setTimeout(r, 2000));
+  const all = await adb.collection('mailLog').where('kind', '==', 'waGroup').get();
+  assert.deepEqual(all.docs.map(d => d.data().to).sort(), ['wa1@x.co', 'wa2@x.co']);   // once, approved pairs only
+});

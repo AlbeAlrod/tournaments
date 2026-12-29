@@ -5,7 +5,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 import { pickImage, attachDropZone } from "./uploader.js?v=73";
 import { mountNav } from './nav.js?v=3';
-import { t, initLang, setLang, getLang, applyStatic, fmtDate, tRound, tSlot } from './i18n.js?v=96';
+import { t, initLang, setLang, getLang, applyStatic, fmtDate, tRound, tSlot } from './i18n.js?v=97';
 // Same Firebase config as below, so common.js's initializeApp returns this app (no duplicate).
 import { onColor, applyBrandFonts, EMU } from './common.js?v=79';
 import { buildDE, deDeps, resolveDE } from './core/de.js?v=1';
@@ -734,7 +734,22 @@ function refreshAdmin() {
   if (settingsTab) settingsTab.classList.toggle('h', !superAdmin);
   // Auto-navigate away from pages that don't belong in current phase
   if (admin && meta.phase === 'tournament' && document.getElementById('page-build')?.classList.contains('on')) goPage('standings');
+  renderGamesVis();
   updateNavFade();
+}
+
+// Games can be hidden from the public while the manager looks them over.
+function renderGamesVis() {
+  const hide = !!meta.hideGames && meta.phase !== 'registration';
+  document.body.classList.toggle('games-hidden', hide && !admin);
+  ['standings', 'schedule', 'bracket'].forEach(p => document.getElementById('page-' + p)?.setAttribute('data-gh', t('games.hiddenNote')));
+  const el = document.getElementById('games-vis');
+  if (!el) return;
+  const show = adminLevel === 2 && meta.phase !== 'registration';
+  el.classList.toggle('h', !show);
+  el.classList.toggle('off', hide);
+  if (show) el.innerHTML = `<span>${t(hide ? 'games.hiddenAdmin' : 'games.shownAdmin')}</span>
+    <button type="button" class="reg-btn${hide ? ' approve' : ''}" onclick="updateMeta('hideGames', ${!hide})">${t(hide ? 'games.show' : 'games.hide')}</button>`;
 }
 
 // ── Start Tournament ────────────────────────────────────────
@@ -977,7 +992,7 @@ function renderMyReg() {
             <input type="file" accept="image/*" hidden onchange="uploadReceipt('${escH(r.id)}',${n},this)"/></label>`}</div>`).join('') : ''}
         ${cardHold && !r.holdAt && !r.paid && ['pending', 'approved'].includes(r.status)
           ? `<button type="button" class="reg-btn approve" onclick="enterCard('${escH(r.id)}')">${t('reg.enterCard')}</button>` : ''}
-        ${r.status === 'approved' && (r.paid || !secure) && waGroupUrl(meta.waGroup) ? `<a class="wa-group-btn" href="${escH(waGroupUrl(meta.waGroup))}" target="_blank" rel="noopener">${t('reg.waGroup')}</a>` : ''}
+        ${r.status === 'approved' && meta.phase !== 'registration' && waGroupUrl(meta.waGroup) ? `<a class="wa-group-btn" href="${escH(waGroupUrl(meta.waGroup))}" target="_blank" rel="noopener">${t('reg.waGroup')}</a>` : ''}
         ${missingSignHTML(r, true)}
       </div>
       ${r.status === 'pending' && !secure
@@ -4723,6 +4738,7 @@ function updateMeta(key, val) {
     renderRegisterPage(); renderParticipants();
   }
   if (key === 'regNote' || key === 'rules' || key === 'waGroup') renderRegisterPage();
+  if (key === 'hideGames') renderGamesVis();
   if (key === 'waiver') { renderRegisterPage(); renderRegistrations(); renderSettings(); }
   if (['eventDate','venue','price'].includes(key)) renderInfoCards();
   if (key === 'sport') renderAll();
