@@ -1306,3 +1306,33 @@ textarea.form-input { font-size: 16px; }
 .wa-group-btn { display: block; margin-top: 12px; padding: 12px 16px; border-radius: 12px; background: #25D366; color: #fff;
   font-weight: 600; font-size: 16px; text-align: center; text-decoration: none; }
 .wa-group-btn:active { opacity: .8; }
+
+/* ══ Glass (iOS): a soft club-tinted backdrop, frosted cards and a floating bar ══ */
+html { background: #f2f2f7; }
+html body { background: transparent; }
+body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(70% 45% at 100% 0%, color-mix(in srgb, var(--primary) 32%, transparent), transparent 70%),
+              radial-gradient(60% 45% at 0% 100%, color-mix(in srgb, var(--primary) 20%, transparent), transparent 70%),
+              radial-gradient(50% 35% at 0% 30%, rgba(0,0,0,.05), transparent 70%), #f2f2f7; }
+html :is(.info-box, .reg-row, .reg-note, .d-info, .card-box, .lv-card, .part-card, .form-card, .build-cat, .scard, .gc,
+.sett-card, .sett-section, .cat-item, .t-card, .box, .d-reg-mine, .d-attention, .push-card) {
+  background: rgba(255,255,255,.62);   /* over a fixed, soft backdrop: no blur needed, so long lists stay fast */
+  border: .5px solid rgba(255,255,255,.75) !important; box-shadow: 0 1px 2px rgba(0,0,0,.04), inset 0 1px 0 rgba(255,255,255,.7); }
+.modal, .sheet, .waiver-modal-box { background: #fff; }
+
+.gnav { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 900;
+  display: flex; gap: 2px; padding: 6px; border-radius: 34px; direction: rtl;
+  background: rgba(255,255,255,.6); -webkit-backdrop-filter: saturate(180%) blur(26px); backdrop-filter: saturate(180%) blur(26px);
+  border: .5px solid rgba(255,255,255,.8); box-shadow: 0 10px 30px rgba(0,0,0,.14), 0 1px 3px rgba(0,0,0,.08), inset 0 1px 0 rgba(255,255,255,.9); }
+.gnav a { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 76px; padding: 7px 14px 6px; border-radius: 28px;
+  color: rgba(60,60,67,.78); font: 500 11px/1.2 var(--font-ui); text-decoration: none; transition: background .2s, transform .15s; }
+.gnav a svg { width: 25px; height: 25px; }
+.gnav a.on { background: var(--primary); color: var(--on-primary, #000); }
+.gnav a:active { transform: scale(.94); }
+body.has-gnav { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+.gback { display: inline-flex; align-items: center; gap: 2px; margin: 10px 12px 0; padding: 6px 12px 6px 14px; border-radius: 20px;
+  color: var(--text); font: 500 15px var(--font-ui); text-decoration: none;
+  background: rgba(255,255,255,.6); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+  border: .5px solid rgba(255,255,255,.8); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.gback svg { width: 18px; height: 18px; }
+@media print { .gnav, .gback { display: none; } }

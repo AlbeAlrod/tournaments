@@ -106,9 +106,9 @@ async function steps(type, ctx) {
   await player.selectOption('#frm-level .lv-card >> nth=1 >> select', 'D');
   await player.fill('#frm-level .lv-card >> nth=1 >> textarea', 'משחק שנה בחוף');
   if (await player.locator('#frm-cat-wrap .cat-pill >> nth=0').isVisible()) await player.click('#frm-cat-wrap .cat-pill >> nth=0');
-  // Rules exist → must be accepted; the one-line club note shows as text.
+  // Rules exist → must be accepted; the old club note is no longer shown.
   await player.waitForSelector('#reg-rules summary:has-text("תקנון")');
-  await player.waitForSelector('#reg-note .note-plain:has-text("נתראה בחוף")');
+  if (await player.locator('#reg-note').isVisible()) throw new Error('club note still shown');
   await player.click('#frm-submit');
   await player.waitForSelector('#frm-rules-err:not(.h)');
   await player.check('#frm-rules');
