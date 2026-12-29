@@ -487,6 +487,7 @@ async function createTournament() {
         name, eventDate: date, venue: branches.find(b => b.id === branchId)?.name || '',
         price: $('nt-price').value.trim(), paymentLink: $('nt-pay').value.trim(), paymentLinkLabel: '',
         payDeadlineHours: Math.max(1, parseInt($('nt-hours').value) || 24),
+        payRemindHours: Math.max(0, Number.isNaN(parseInt($('nt-remind').value)) ? 6 : parseInt($('nt-remind').value)),
         sport: club.sport || 'footvolley', lang: 'he', phase: 'registration', regOpen: true, showRegistered: true,
         coordinated: true, parallelCategories: true, catOrder: 'parallel',
         primaryColor: brand.primary || '#e5ce0d', secondaryColor: brand.secondary || '#000000', bgColor: '',
