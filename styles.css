@@ -1303,3 +1303,4 @@ textarea.form-input { font-size: 16px; }
 .sk { background: linear-gradient(90deg, #e5e5ea 0%, #f2f2f7 45%, #e5e5ea 90%); background-size: 220% 100%; }
 .sk-box .sk { background: linear-gradient(90deg, #f2f2f7 0%, #fafafa 45%, #f2f2f7 90%); background-size: 220% 100%; }
 #view-loading { background: var(--bg); }
+.reg-btn.wa-group { display: inline-block; margin-top: 8px; background: #25D366; color: #fff; border-color: transparent; font-weight: 600; text-decoration: none; }

@@ -4,7 +4,7 @@ import {
   collection, addDoc, getDocs, updateDoc, deleteDoc, query, orderBy, FieldPath, runTransaction, deleteField, writeBatch
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 import { pickImage, attachDropZone } from "./uploader.js?v=73";
-import { t, initLang, setLang, getLang, applyStatic, fmtDate, tRound, tSlot } from './i18n.js?v=90';
+import { t, initLang, setLang, getLang, applyStatic, fmtDate, tRound, tSlot } from './i18n.js?v=91';
 // Same Firebase config as below, so common.js's initializeApp returns this app (no duplicate).
 import { onColor, applyBrandFonts, EMU } from './common.js?v=79';
 import { buildDE, deDeps, resolveDE } from './core/de.js?v=1';
@@ -975,6 +975,7 @@ function renderMyReg() {
             <input type="file" accept="image/*" hidden onchange="uploadReceipt('${escH(r.id)}',${n},this)"/></label>`}</div>`).join('') : ''}
         ${cardHold && !r.holdAt && !r.paid && ['pending', 'approved'].includes(r.status)
           ? `<button type="button" class="reg-btn approve" onclick="enterCard('${escH(r.id)}')">${t('reg.enterCard')}</button>` : ''}
+        ${r.status === 'approved' && waGroupUrl(meta.waGroup) ? `<a class="reg-btn wa-group" href="${escH(waGroupUrl(meta.waGroup))}" target="_blank" rel="noopener">${t('reg.waGroup')}</a>` : ''}
         ${missingSignHTML(r, true)}
       </div>
       ${r.status === 'pending' && !secure
@@ -1506,6 +1507,9 @@ function renderParticipants() {
 // "pay.me/x" → "https://pay.me/x"; anything with its own scheme is left as is (and filtered below).
 const payUrl = s => (s = String(s || '').trim()) && !/^[a-z][\w+.-]*:(?!\d)/i.test(s) ? 'https://' + s : s;
 window.payUrl = payUrl;
+// Only a real WhatsApp group invite link.
+const waGroupUrl = v => { v = payUrl(v); return /^https:\/\/chat\.whatsapp\.com\/[\w-]+\/?$/i.test(v) ? v : ''; };
+window.waGroupUrl = waGroupUrl;
 function renderPayLink(wrapId) {
   const wrap = document.getElementById(wrapId);
   if (!wrap) return;
@@ -4395,6 +4399,14 @@ function renderSettings() {
         placeholder="${t('settings.rulesPh')}">${escH(meta.rules)}</textarea>
       <div class="reg-note md reg-note-preview"></div>
     </div>
+    <div class="sett-row" style="flex-direction:column;align-items:stretch;padding-top:16px">
+      <div class="sett-label">
+        <span class="sett-name">${t('settings.waGroup')}</span>
+        <span class="sett-desc">${t('settings.waGroupDesc')}</span>
+      </div>
+      <input class="text-inp" type="url" dir="ltr" value="${escH(meta.waGroup || '')}" placeholder="https://chat.whatsapp.com/…" aria-label="${t('settings.waGroup')}"
+        onchange="if(this.value.trim()&&!waGroupUrl(this.value)){toast(t('settings.waGroupBad'));return}updateMeta('waGroup',waGroupUrl(this.value))"/>
+    </div>
 ${secure ? '' : infoRow}
     <div class="sett-row" style="align-items:flex-start;padding-top:16px">
       <div class="sett-label">
@@ -4718,7 +4730,7 @@ function updateMeta(key, val) {
   if (['paymentLink','paymentLinkLabel','paymentLink2','paymentLink2Label'].includes(key)) {
     renderRegisterPage(); renderParticipants();
   }
-  if (key === 'regNote' || key === 'rules') renderRegisterPage();
+  if (key === 'regNote' || key === 'rules' || key === 'waGroup') renderRegisterPage();
   if (key === 'waiver') { renderRegisterPage(); renderRegistrations(); renderSettings(); }
   if (['eventDate','venue','price'].includes(key)) renderInfoCards();
   if (key === 'sport') renderAll();
