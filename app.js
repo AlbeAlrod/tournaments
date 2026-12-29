@@ -4,7 +4,7 @@ import {
   collection, addDoc, getDocs, updateDoc, deleteDoc, query, orderBy, FieldPath, runTransaction, deleteField, writeBatch
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 import { pickImage, attachDropZone } from "./uploader.js?v=73";
-import { t, initLang, setLang, getLang, applyStatic, fmtDate, tRound, tSlot } from './i18n.js?v=93';
+import { t, initLang, setLang, getLang, applyStatic, fmtDate, tRound, tSlot } from './i18n.js?v=94';
 // Same Firebase config as below, so common.js's initializeApp returns this app (no duplicate).
 import { onColor, applyBrandFonts, EMU } from './common.js?v=79';
 import { buildDE, deDeps, resolveDE } from './core/de.js?v=1';
@@ -975,7 +975,7 @@ function renderMyReg() {
             <input type="file" accept="image/*" hidden onchange="uploadReceipt('${escH(r.id)}',${n},this)"/></label>`}</div>`).join('') : ''}
         ${cardHold && !r.holdAt && !r.paid && ['pending', 'approved'].includes(r.status)
           ? `<button type="button" class="reg-btn approve" onclick="enterCard('${escH(r.id)}')">${t('reg.enterCard')}</button>` : ''}
-        ${r.status === 'approved' && waGroupUrl(meta.waGroup) ? `<a class="wa-group-btn" href="${escH(waGroupUrl(meta.waGroup))}" target="_blank" rel="noopener">${t('reg.waGroup')}</a>` : ''}
+        ${r.status === 'approved' && (r.paid || !secure) && waGroupUrl(meta.waGroup) ? `<a class="wa-group-btn" href="${escH(waGroupUrl(meta.waGroup))}" target="_blank" rel="noopener">${t('reg.waGroup')}</a>` : ''}
         ${missingSignHTML(r, true)}
       </div>
       ${r.status === 'pending' && !secure
