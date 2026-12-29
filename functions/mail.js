@@ -62,7 +62,7 @@ export function regMessage(kind, t, r, tId, n = 0, my = {}) {
   const price = String(t.meta?.price ?? '').trim();
   const share = `כל שחקן משלם על עצמו${me ? `: ${esc(me)}, הסכום שלך` : ', הסכום לשחקן'}${price ? ` הוא <b>${esc(price)}</b>` : ' מופיע בדף התשלום'}.`;
   const shot = `<b>חשוב: אחרי התשלום ${me ? 'שלחו' : 'כל אחד שולח'} לנו צילום מסך של הקבלה / אישור התשלום.</b> בלי צילום המסך לא נוכל לסמן ששילמתם.<br/><a href="${esc(mine)}"><b>להעלאת צילום המסך לחצו כאן</b></a>`;
-  const wa = /^https:\/\/chat\.whatsapp\.com\/[\w-]+\/?$/i.test(t.meta?.waGroup || '') ? `<b>הצטרפו לקבוצת הוואטסאפ של הטורניר בקישור:</b><br/><a href="${esc(t.meta.waGroup)}">${esc(t.meta.waGroup)}</a>` : '';
+  const wa = /^https:\/\/chat\.whatsapp\.com\/[\w-]+\/?$/i.test(t.meta?.waGroup || '') ? `<b>הצטרפו לקבוצת הוואטסאפ של הטורניר:</b><br/><a href="${esc(t.meta.waGroup)}" style="display:inline-block;margin-top:8px;background:#25D366;color:#ffffff;padding:10px 20px;border-radius:10px;text-decoration:none;font-weight:bold">כניסה לקבוצת הוואטסאפ</a>` : '';
   const withWa = lines => wa ? [...lines, wa] : lines;
   switch (kind) {
     case 'received': return ['קיבלנו את ההרשמה', [`ההרשמה של ${pair} לקטגוריה ${cat} התקבלה.`, 'היא ממתינה לאישור המנהל, ונעדכן אתכם כאן במייל. אין צורך לשלם עדיין.'], view];
