@@ -229,6 +229,27 @@ export const addPairByManager = onCall(async req => {
   return { id: regRef.id };
 });
 
+// "My games": the approved registrations of a tournament that this email registered (ids only; names and games are public).
+// With the personal mail link (rId + key) instead: that registration, and the player's own address, so the device
+// can find this player in the next tournaments too.
+export const findMyRegs = onCall(async req => {
+  await rateLimit(`mine:${req.rawRequest.ip}`, 30, 3600);
+  const tRef = db.doc(`tournaments/${str(req.data?.tId, 100)}`);
+  await secureTournament(tRef.id);
+  const rId = str(req.data?.rId, 100);
+  if (rId) {
+    const c = (await tRef.collection('registrations').doc(rId).collection('private').doc('contact').get()).data();
+    if (!c?.key || c.key !== str(req.data?.key, 100)) fail('permission-denied', 'key');
+    return { ids: [rId], email: (Number(req.data?.p) === 2 ? c.email2 : c.email) || c.email || '' };
+  }
+  const email = str(req.data?.email, 200).toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) fail('invalid-argument', 'email');
+  const regs = (await tRef.collection('registrations').where('status', '==', 'approved').get()).docs;
+  if (!regs.length) return { ids: [] };
+  const contacts = await db.getAll(...regs.map(d => d.ref.collection('private').doc('contact')));
+  return { ids: contacts.filter(c => [c.data()?.email, c.data()?.email2].includes(email)).map(c => c.ref.parent.parent.id) };
+});
+
 // The card page again, for a pair that left it or got a seat from the waitlist.
 export const hypPayLink = onCall({ secrets: [HYP] }, async req => {
   const { tId, regId } = req.data || {};
@@ -338,5 +359,5 @@ export const listWaivers = onCall(async req => {
 });
 
 export { mailOnRegistrationCreated, mailOnRegistrationUpdated, mailOnTournamentCreated, payReminders, mailWaGroupOnBuild } from './mail.js';
-export { pushKey, savePushSub, deletePushSub, pushOnRegistration, pushOnReceipt, pushOnTournamentCreated, appSeen, managersStatus, setAccent } from './push.js';
+export { pushKey, savePushSub, deletePushSub, pushOnRegistration, pushOnReceipt, pushOnTournamentCreated, appSeen, managersStatus, setAccent, morningSummary } from './push.js';
 export { hypReturn, captureOnApprove } from './pay.js';

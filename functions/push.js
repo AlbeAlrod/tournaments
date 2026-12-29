@@ -2,6 +2,7 @@
 // VAPID secret: "publicKey|privateKey", or "none" to switch pushes off.
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { onDocumentCreated, onDocumentUpdated } from 'firebase-functions/v2/firestore';
+import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { defineSecret } from 'firebase-functions/params';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
@@ -86,6 +87,28 @@ export const pushOnReceipt = onDocumentUpdated(opts, async ev => {
 });
 
 // Each panel open: last seen, and whether it was opened from the home-screen app.
+// Morning summary for managers: one push per tournament still in registration that needs something.
+export async function sendMorningSummary(now = Date.now()) {
+  const db = getFirestore();
+  const tours = await db.collection('tournaments').where('approval', '==', 'approved').get();
+  let sent = 0;
+  for (const d of tours.docs) {
+    const t = d.data();
+    if (t.secure !== true || t.meta?.phase !== 'registration') continue;
+    const regs = (await d.ref.collection('registrations').get()).docs.map(x => x.data());
+    const pending = regs.filter(r => r.status === 'pending').length;
+    const unpaid = regs.filter(r => r.status === 'approved' && !r.paid);
+    const late = unpaid.filter(r => r.payDeadline && r.payDeadline < now && !r.receiptAt && [1, 2].some(n => !r[`paid${n}`] && !r[`receiptAt${n}`])).length;
+    const parts = [pending && `${pending} ממתינים לאישור`, unpaid.length && `${unpaid.length} לא שילמו`, late && `${late} עבר להם הזמן`].filter(Boolean);
+    if (!parts.length) continue;
+    await notify(t, d.id, `סיכום בוקר · ${t.meta?.name || ''}`, parts.join(' · '));
+    sent++;
+  }
+  return sent;
+}
+export const morningSummary = onSchedule({ schedule: 'every day 08:00', timeZone: 'Asia/Jerusalem', region, secrets: [VAPID] },
+  () => sendMorningSummary().then(() => {}));
+
 export const appSeen = onCall({ region }, async req => {
   const tok = req.auth?.token;
   if (!['super', 'owner', 'branch'].includes(tok?.role)) return { ok: false };

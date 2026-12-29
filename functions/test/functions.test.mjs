@@ -322,3 +322,25 @@ test('the WhatsApp group link goes out once, when the tournament is built', asyn
   const all = await adb.collection('mailLog').where('kind', '==', 'waGroup').get();
   assert.deepEqual(all.docs.map(d => d.data().to).sort(), ['wa1@x.co', 'wa2@x.co']);   // once, approved pairs only
 });
+
+test('my games: an email finds its approved registrations only', async () => {
+  await adb.doc('tournaments/mine').set({ ...T, meta: { ...T.meta, phase: 'tournament' } });
+  await adb.doc('tournaments/mine/registrations/a').set({ p1: 'א', p2: 'ב', category: 'c1', status: 'approved' });
+  await adb.doc('tournaments/mine/registrations/a/private/contact').set({ email: 'me1@x.co', email2: 'me2@x.co', key: 'k' });
+  await adb.doc('tournaments/mine/registrations/b').set({ p1: 'ג', p2: 'ד', category: 'c1', status: 'pending' });
+  await adb.doc('tournaments/mine/registrations/b/private/contact').set({ email: 'me2@x.co', key: 'k' });
+  await signOut(auth);
+  assert.deepEqual((await call('findMyRegs', { tId: 'mine', email: 'ME2@x.co' })).ids, ['a']);
+  assert.deepEqual((await call('findMyRegs', { tId: 'mine', email: 'nobody@x.co' })).ids, []);
+  assert.equal(await code(call('findMyRegs', { tId: 'legacy', email: 'me1@x.co' })), 'functions/not-found');
+  // Personal link: the registration and the player's own address; a wrong key gets nothing.
+  assert.deepEqual(await call('findMyRegs', { tId: 'mine', rId: 'a', key: 'k', p: 2 }), { ids: ['a'], email: 'me2@x.co' });
+  assert.equal(await code(call('findMyRegs', { tId: 'mine', rId: 'a', key: 'x' })), 'functions/permission-denied');
+});
+
+test('morning summary: a tournament with pending pairs gets one', async () => {
+  const { sendMorningSummary } = await import('../push.js');
+  await adb.doc('tournaments/morning').set({ ...T });
+  await adb.doc('tournaments/morning/registrations/p').set({ p1: 'א', p2: 'ב', category: 'c1', status: 'pending' });
+  assert.ok(await sendMorningSummary(Date.now()) >= 1);
+});

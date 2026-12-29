@@ -5,7 +5,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 import { pickImage, attachDropZone } from "./uploader.js?v=73";
 import { mountNav } from './nav.js?v=5';
-import { t, initLang, setLang, getLang, applyStatic, fmtDate, tRound, tSlot } from './i18n.js?v=98';
+import { t, initLang, setLang, getLang, applyStatic, fmtDate, tRound, tSlot } from './i18n.js?v=99';
 // Same Firebase config as below, so common.js's initializeApp returns this app (no duplicate).
 import { onColor, applyBrandFonts, EMU } from './common.js?v=79';
 import { buildDE, deDeps, resolveDE } from './core/de.js?v=1';
@@ -360,6 +360,8 @@ function subscribeRegistrations() {
       if (active === 'register')      renderRegisterPage();
       if (active === 'participants')  renderParticipants();
       if (active === 'registrations') renderRegistrations();
+      renderMyGames();
+      if (myPairNames().size && ['schedule', 'standings', 'bracket'].some(p => document.getElementById('page-' + p)?.classList.contains('on'))) rerender();
     }, e => { console.error('Registrations listener', e); done(); });
   });
 }
@@ -739,6 +741,7 @@ function refreshAdmin() {
   // Auto-navigate away from pages that don't belong in current phase
   if (admin && meta.phase === 'tournament' && document.getElementById('page-build')?.classList.contains('on')) goPage('standings');
   renderGamesVis();
+  renderMyGames();
   updateNavFade();
 }
 
@@ -3287,7 +3290,7 @@ function buildGameRow(catId, g, idx, isKO, live) {
   const unsaved = unsavedGames.get(gk);
   const msg = unsaved ? scoreMsg(unsaved) : '';
   row.id = 'gc-' + gk;
-  row.className = 'gc'+(done?' done':'')+(isKO?' ko-game':'')+(unsaved?' unsaved':'')+(msg && !isHalf(g)?' invalid':'')+(live==='now'?' is-now':'');
+  row.className = 'gc'+(done?' done':'')+(isKO?' ko-game':'')+(unsaved?' unsaved':'')+(msg && !isHalf(g)?' invalid':'')+(live==='now'?' is-now':'')+(isMine(g.a)||isMine(g.b)?' is-mine':'');
   const setter = k => isKO ? `setKS('${catId}',${g.ri},${g.gi},'${k}',this.value` : `setGS('${catId}',${idx},'${k}',this.value`;
   // Stable ids let the focus-preserving re-render put the caret back.
   const sid = k => isKO ? `si-${catId}-k${g.ri}-${g.gi}-${k}` : `si-${catId}-${idx}-${k}`;
@@ -3425,7 +3428,8 @@ function renderScheduleContent() {
 const ME_KEY = () => 'luz.me.' + tId;
 let myPairQ = '';
 try { myPairQ = localStorage.getItem(ME_KEY()) || ''; } catch(_) {}
-const isMine = name => myPairQ.trim().length >= 2 && String(name || '').toLowerCase().includes(myPairQ.trim().toLowerCase());
+const isMine = name => !!name && (myPairNames().has(normName(name))
+  || (myPairQ.trim().length >= 2 && String(name).toLowerCase().includes(myPairQ.trim().toLowerCase())));
 function filterSchedule() {
   myPairQ = document.getElementById('sched-search')?.value || '';
   try { localStorage.setItem(ME_KEY(), myPairQ); } catch(_) {}
@@ -4920,7 +4924,85 @@ function updateNavFade() {
   if (nav) nav.classList.toggle('fade-end', nav.scrollWidth - nav.clientWidth - Math.abs(nav.scrollLeft) > 2);
 }
 
+// ============ MY GAMES ============
+// The player's own pair, known from this device's registration, the personal mail link, or the mail they enter.
+const GUEST_KEY = () => 'luz.guest.' + tId;
+function myPairNames() {
+  const ids = new Set([...getMyRegs(), ...(myLink ? [myLink.id] : [])]);
+  return new Set(registrations.filter(r => ids.has(r.id) && r.status === 'approved').map(r => normName(regPairName(r))));
+}
+function renderMyGames() {
+  const el = document.getElementById('my-games');
+  if (!el) return;
+  if (registrations.length) autoFindMine();
+  const names = myPairNames();
+  let guest = false; try { guest = localStorage.getItem(GUEST_KEY()) === '1'; } catch (_) {}
+  const show = meta.phase !== 'registration' && !admin && !meta.hideGames;
+  if (!show || (!names.size && (guest || !secure))) { el.className = 'my-games h'; el.innerHTML = ''; return; }
+  el.className = 'my-games';
+  if (!names.size) {
+    el.innerHTML = `<b>${t('mine.askTitle')}</b><p class="d-muted">${t('mine.askSub')}</p>
+      <div class="my-games-ask"><input class="form-input" id="mine-email" type="email" dir="ltr" inputmode="email" autocomplete="email" placeholder="${t('mine.emailPh')}"/>
+      <button type="button" class="mg-show" onclick="findMyGames()">${t('mine.show')}</button></div>
+      <button type="button" class="my-games-guest" onclick="guestMyGames()">${t('mine.guest')}</button>`;
+    return;
+  }
+  const mine = liveGames().filter(x => [x.g.a, x.g.b].some(n => names.has(normName(n))))
+    .sort((a, b) => (a.g.si ?? 0) - (b.g.si ?? 0));
+  const next = mine.find(x => !hasScore(x.g));
+  const cat = id => categories.length > 1 ? ` · <bdi>${escH(categories.find(c => c.id === id)?.name || '')}</bdi>` : '';
+  el.innerHTML = `<b>${t('mine.title')}</b>` + (mine.length ? mine.map(x => {
+    const me = names.has(normName(x.g.a)), vs = me ? x.g.b : x.g.a, done = hasScore(x.g);
+    const sc = done ? (me ? `${x.g.sa}:${x.g.sb}` : `${x.g.sb}:${x.g.sa}`) : '';
+    return `<div class="my-game${x === next ? ' next' : ''}${done ? ' done' : ''}">
+      <span class="mg-when num">${escH(x.g.time || '')}</span>
+      <span class="mg-court">${t('mine.court', { n: x.g.court || '?' })}</span>
+      <span class="mg-vs">${t('mine.vs')} <bdi>${escH(isSlot(vs) ? t('mine.tbd') : vs)}</bdi>${cat(x.cid)}</span>
+      ${done ? `<span class="mg-score num" dir="ltr">${escH(sc)}</span>` : x === next ? `<span class="mg-next">${t('mine.next')}</span>` : ''}
+    </div>`;
+  }).join('') : `<p class="d-muted">${t('mine.none')}</p>`);
+}
+// The player's address stays on this device (from the mail they typed or their personal link), so the next
+// tournaments find their pair by themselves.
+const MY_EMAIL = 'luz.myEmail';
+let autoMine = false;
+async function autoFindMine() {
+  if (autoMine || !secure) return;
+  let email = '', key = '';
+  try { email = localStorage.getItem(MY_EMAIL) || ''; if (myLink) key = localStorage.getItem(LINK_KEY(myLink.id)) || ''; } catch (_) {}
+  const learn = myLink && key && !email;   // the personal link teaches this device the player's address
+  if (!learn && (meta.phase === 'registration' || myPairNames().size)) return;
+  autoMine = true;
+  try {
+    if (learn) {
+      const r = await callFn('findMyRegs', { tId, rId: myLink.id, key, p: myLink.n });
+      if (r.email) try { localStorage.setItem(MY_EMAIL, r.email); } catch (_) {}
+      setMyRegs([...new Set([...getMyRegs(), ...r.ids])]);
+    } else if (email) {
+      const { ids } = await callFn('findMyRegs', { tId, email });
+      if (ids.length) setMyRegs([...new Set([...getMyRegs(), ...ids])]);
+    }
+    if (myPairNames().size) { renderMyGames(); rerender(); }
+  } catch (_) {}
+}
+async function findMyGames() {
+  const email = (document.getElementById('mine-email')?.value || '').trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { toast(t('errors.emailInvalid')); return; }
+  try {
+    const { ids } = await callFn('findMyRegs', { tId, email });
+    if (!ids.length) { toast(t('mine.notFound')); return; }
+    try { localStorage.setItem(MY_EMAIL, email); } catch (_) {}
+    setMyRegs([...new Set([...getMyRegs(), ...ids])]);
+    renderMyGames(); rerender();
+  } catch (e) { toast(t('errors.submitFailed')); }
+}
+function guestMyGames() {
+  try { localStorage.setItem(GUEST_KEY(), '1'); } catch (_) {}
+  renderMyGames();
+}
+
 function rerender() {
+  renderMyGames();
   const y = scrollY;
   renderCatFilters();
   const pages=['register','participants','registrations','build','standings','schedule','bracket','settings'];
@@ -5029,7 +5111,7 @@ Object.assign(window, {
   openAddPair, closeAddPair, saveAddPair,
   buildTournament, undoLastBuild, shuffleBuildRoster, moveBuildItem,
   onDragStart, onDragEnd, onDragOver, onDrop, onListDragOver, onListDrop,
-  openEditTeam, closeEdit, saveEdit, deleteTeam, openEditReg, openAddReg, approveAllShown,
+  openEditTeam, closeEdit, saveEdit, deleteTeam, openEditReg, openAddReg, approveAllShown, findMyGames, guestMyGames,
   editBuildItem, deleteBuildItem,
   setGS, setKS, filterSchedule,
   openGameSheet, closeSheet, saveMove, editPairFromSheet, techLoss, forceSave, withdrawTeam, saveLatePair,
