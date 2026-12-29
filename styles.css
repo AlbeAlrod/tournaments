@@ -1321,14 +1321,20 @@ html :is(.info-box, .reg-row, .reg-note, .d-info, .card-box, .lv-card, .part-car
 .modal, .sheet, .waiver-modal-box { background: #fff; }
 
 .gnav { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 900;
-  display: flex; gap: 2px; padding: 6px; border-radius: 34px; direction: rtl;
-  background: rgba(255,255,255,.6); -webkit-backdrop-filter: saturate(180%) blur(26px); backdrop-filter: saturate(180%) blur(26px);
-  border: .5px solid rgba(255,255,255,.8); box-shadow: 0 10px 30px rgba(0,0,0,.14), 0 1px 3px rgba(0,0,0,.08), inset 0 1px 0 rgba(255,255,255,.9); }
-.gnav a { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 76px; padding: 7px 14px 6px; border-radius: 28px;
-  color: rgba(60,60,67,.78); font: 500 11px/1.2 var(--font-ui); text-decoration: none; transition: background .2s, transform .15s; }
+  display: flex; gap: 2px; padding: 6px; border-radius: 34px; direction: rtl; view-transition-name: gnav;
+  background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,.32));
+  -webkit-backdrop-filter: blur(28px) saturate(200%) brightness(1.06); backdrop-filter: blur(28px) saturate(200%) brightness(1.06);
+  border: .5px solid rgba(255,255,255,.65);
+  box-shadow: 0 12px 32px rgba(0,0,0,.14), 0 2px 6px rgba(0,0,0,.06), inset 0 1px 0 rgba(255,255,255,.95), inset 0 -1px 0 rgba(255,255,255,.25); }
+.gnav-ind { position: absolute; top: 6px; bottom: 6px; left: 0; border-radius: 28px; opacity: 0; pointer-events: none;
+  background: var(--primary); box-shadow: 0 2px 8px color-mix(in srgb, var(--primary) 45%, transparent), inset 0 1px 0 rgba(255,255,255,.45); }
+.gnav.ready .gnav-ind { transition: transform .32s cubic-bezier(.32,.72,0,1), width .32s cubic-bezier(.32,.72,0,1); }
+.gnav a { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 76px; padding: 7px 14px 6px; border-radius: 28px;
+  color: rgba(60,60,67,.8); font: 500 11px/1.2 var(--font-ui); text-decoration: none;
+  -webkit-tap-highlight-color: transparent; transition: color .25s, transform .2s cubic-bezier(.32,.72,0,1); }
 .gnav a svg { width: 25px; height: 25px; }
-.gnav a.on { background: var(--primary); color: var(--on-primary, #000); }
-.gnav a:active { transform: scale(.94); }
+.gnav a.on { color: var(--on-primary, #000); }
+.gnav a:active { transform: scale(.9); }
 body.has-gnav { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 .gback { display: inline-flex; align-items: center; gap: 2px; margin: 10px 12px 0; padding: 6px 12px 6px 14px; border-radius: 20px;
   color: var(--text); font: 500 15px var(--font-ui); text-decoration: none;
@@ -1336,3 +1342,8 @@ body.has-gnav { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
   border: .5px solid rgba(255,255,255,.8); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
 .gback svg { width: 18px; height: 18px; }
 @media print { .gnav, .gback { display: none; } }
+.gback { view-transition-name: gback; }
+/* Page to page: a short cross-fade while the bar stays put (Safari 18.2+, Chrome 126+; others just load). */
+@view-transition { navigation: auto; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .22s; }
+@media (prefers-reduced-motion: reduce) { .gnav.ready .gnav-ind { transition: none; } ::view-transition-group(*) { animation: none; } }

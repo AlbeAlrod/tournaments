@@ -26,8 +26,22 @@ export function mountNav({ active, club, tour } = {}) {
   ];
   let bar = document.getElementById('gnav');
   if (!bar) { bar = Object.assign(document.createElement('nav'), { id: 'gnav', className: 'gnav' }); bar.setAttribute('aria-label', 'ניווט'); document.body.append(bar); }
-  bar.innerHTML = items.map(([k, label, href]) => `<a href="${esc(href)}"${k === active ? ' class="on" aria-current="page"' : ''}${k === 'tour' && last?.name ? ` title="${esc(last.name)}"` : ''}>${ICON[k]}<span>${label}</span></a>`).join('');
+  bar.innerHTML = '<span class="gnav-ind" aria-hidden="true"></span>' + items.map(([k, label, href]) => `<a href="${esc(href)}"${k === active ? ' class="on" aria-current="page"' : ''}${k === 'tour' && last?.name ? ` title="${esc(last.name)}"` : ''}>${ICON[k]}<span>${label}</span></a>`).join('');
   document.body.classList.add('has-gnav');
+  const ind = bar.querySelector('.gnav-ind');
+  const place = a => { if (a) { ind.style.width = a.offsetWidth + 'px'; ind.style.transform = `translateX(${a.offsetLeft}px)`; ind.style.opacity = 1; } };
+  requestAnimationFrame(() => { place(bar.querySelector('a.on')); requestAnimationFrame(() => bar.classList.add('ready')); });
+  // Tap: the highlight glides to the tab at once, then the page changes (the next pages are already fetched).
+  bar.querySelectorAll('a').forEach(a => {
+    if (!a.classList.contains('on')) document.head.append(Object.assign(document.createElement('link'), { rel: 'prefetch', href: a.getAttribute('href') }));
+    a.onclick = e => {
+      if (a.classList.contains('on') || e.metaKey || e.ctrlKey) return;
+      e.preventDefault();
+      bar.querySelector('a.on')?.classList.remove('on');
+      a.classList.add('on'); place(a);
+      setTimeout(() => { location.href = a.href; }, 180);
+    };
+  });
   // Inside a tournament: a back button to all of the club's tournaments.
   if (active === 'tour' && !document.getElementById('gback')) {
     const a = Object.assign(document.createElement('a'), { id: 'gback', className: 'gback', href: items[0][2] });
