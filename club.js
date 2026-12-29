@@ -2,7 +2,7 @@
 // Sign-in is Firebase Auth (email + password); every write is checked by firestore.rules
 // against the custom claims set by the inviteManager Cloud Function.
 import { mountNav } from './nav.js?v=5';
-import { fbApp, db, EMU, escH as esc, doc, getDoc, setDoc, updateDoc, serverTimestamp, applyTheme, applyBrandFonts } from './common.js?v=79';
+import { fbApp, db, EMU, TEST_ENV, escH as esc, doc, getDoc, setDoc, updateDoc, serverTimestamp, applyTheme, applyBrandFonts } from './common.js?v=80';
 import { collection, getDocs, query, where, getCountFromServer, arrayUnion } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js';
 import { initializeAuth, connectAuthEmulator, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, indexedDBLocalPersistence, browserLocalPersistence }
   from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js';
@@ -185,6 +185,9 @@ onAuthStateChanged(auth, async u => {
   mark('auth state');
   claims = u ? (await u.getIdTokenResult()).claims : {};
   if (u && !claims.role) claims = (await u.getIdTokenResult(true)).claims;
+  if (u && !claims.role && TEST_ENV) {   // test site only: the first account becomes super, with the Mentor club
+    try { await httpsCallable(fns, 'testBootstrap')(); claims = (await u.getIdTokenResult(true)).claims; } catch (_) {}
+  }
   mark('claims');
   const staff = !!ROLE[claims.role];
   try { staff ? localStorage.setItem('panelSignedIn', '1') : localStorage.removeItem('panelSignedIn'); } catch (_) {}

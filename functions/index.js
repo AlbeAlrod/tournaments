@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { onDocumentDeleted } from 'firebase-functions/v2/firestore';
 import { setGlobalOptions } from 'firebase-functions/v2';
@@ -248,6 +249,24 @@ export const findMyRegs = onCall(async req => {
   if (!regs.length) return { ids: [] };
   const contacts = await db.getAll(...regs.map(d => d.ref.collection('private').doc('contact')));
   return { ids: contacts.filter(c => [c.data()?.email, c.data()?.email2].includes(email)).map(c => c.ref.parent.parent.id) };
+});
+
+// Test project only (tournaments-test): the first account that signs in to the panel becomes super, and the
+// Mentor club with its branches is set up, so the test site works without any one-off script.
+export const testBootstrap = onCall(async req => {
+  const project = process.env.GCLOUD_PROJECT || JSON.parse(process.env.FIREBASE_CONFIG || '{}').projectId;
+  if (project !== 'tournaments-test') fail('permission-denied', 'not-test');
+  if (!req.auth) fail('unauthenticated', 'sign-in');
+  const supers = await db.collection('users').where('role', '==', 'super').limit(1).get();
+  if (!supers.empty && supers.docs[0].id !== req.auth.uid) fail('permission-denied', 'taken');
+  await auth.setCustomUserClaims(req.auth.uid, { role: 'super' });
+  await db.doc(`users/${req.auth.uid}`).set({ email: req.auth.token.email || '', role: 'super' }, { merge: true });
+  const { id, name, brand, branches = [] } = JSON.parse(readFileSync(new URL('./scripts/clubs/mentor.json', import.meta.url), 'utf8'));
+  const batch = db.batch();
+  batch.set(db.doc(`clubs/${id}`), { name, brand, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  for (const b of branches) batch.set(db.doc(`clubs/${id}/branches/${b.id}`), { name: b.name, place: b.place || '' }, { merge: true });
+  await batch.commit();
+  return { ok: true };
 });
 
 // The card page again, for a pair that left it or got a seat from the waitlist.

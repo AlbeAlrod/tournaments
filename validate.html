@@ -128,7 +128,7 @@ table.tbl tr:last-child td{border-bottom:0}
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
 import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 
-const firebaseConfig = {
+const firebaseConfig = location.hostname.startsWith('tournaments-test') ? await (await fetch('/__/firebase/init.json')).json() : {
   apiKey: "AIzaSyA-rPlg0Oau16QcTjD20hDfkyveRSrD8I0",
   authDomain: "tournaments-33619.firebaseapp.com",
   projectId: "tournaments-33619",

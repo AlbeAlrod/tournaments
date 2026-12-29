@@ -25,7 +25,7 @@ import {
 export { doc, getDoc, setDoc, updateDoc, onSnapshot, serverTimestamp };
 
 // ============ FIREBASE ============
-const firebaseConfig = {
+const firebaseConfig = location.hostname.startsWith('tournaments-test') ? await (await fetch('/__/firebase/init.json')).json() : {
   apiKey: "AIzaSyA-rPlg0Oau16QcTjD20hDfkyveRSrD8I0",
   authDomain: "tournaments-33619.firebaseapp.com",
   projectId: "tournaments-33619",
@@ -39,6 +39,11 @@ export const fbApp = initializeApp(firebaseConfig);
 export const db    = (() => { try { return initializeFirestore(fbApp, { experimentalForceLongPolling: true }); } catch (_) { return getFirestore(fbApp); } })();
 // Local testing only: http://localhost:… talks to the Firebase emulators (production is never served from localhost).
 export const EMU = location.hostname === 'localhost';
+// The test project (tournaments-test.web.app): its own data, no real mail. A ribbon so it is never mistaken for the real site.
+export const TEST_ENV = location.hostname.startsWith('tournaments-test');
+const ribbon = () => document.body.insertAdjacentHTML('afterbegin',
+  '<div style="position:sticky;top:0;z-index:2000;padding:6px 12px;text-align:center;font:600 13px system-ui,sans-serif;background:#ff9f0a;color:#000">סביבת בדיקה · לא האתר האמיתי · מיילים לא נשלחים</div>');
+if (TEST_ENV) document.readyState === 'loading' ? addEventListener('DOMContentLoaded', ribbon) : ribbon();
 if (EMU) try { connectFirestoreEmulator(db, 'localhost', 8080); } catch (_) {}
 
 // ============ HTML ESCAPE ============

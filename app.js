@@ -7,13 +7,13 @@ import { pickImage, attachDropZone } from "./uploader.js?v=73";
 import { mountNav } from './nav.js?v=5';
 import { t, initLang, setLang, getLang, applyStatic, fmtDate, tRound, tSlot } from './i18n.js?v=99';
 // Same Firebase config as below, so common.js's initializeApp returns this app (no duplicate).
-import { onColor, applyBrandFonts, EMU } from './common.js?v=79';
+import { onColor, applyBrandFonts, EMU } from './common.js?v=80';
 import { buildDE, deDeps, resolveDE } from './core/de.js?v=1';
 import { koFirstRound } from './core/ko.js?v=1';
 import { waiverFor, waiverHTML, initWaiver, readWaiver, openSignDialog, closeSignDialog, openWaiverViewer } from './waiver.js?v=1';
 
 // ============ FIREBASE ============
-const firebaseConfig = {
+const firebaseConfig = location.hostname.startsWith('tournaments-test') ? await (await fetch('/__/firebase/init.json')).json() : {
   apiKey: "AIzaSyA-rPlg0Oau16QcTjD20hDfkyveRSrD8I0",
   authDomain: "tournaments-33619.firebaseapp.com",
   projectId: "tournaments-33619",
