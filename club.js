@@ -1,6 +1,7 @@
 // club.html — club / branch managers and the super-admin, for SECURE tournaments only.
 // Sign-in is Firebase Auth (email + password); every write is checked by firestore.rules
 // against the custom claims set by the inviteManager Cloud Function.
+import { mountNav } from './nav.js?v=1';
 import { fbApp, db, EMU, escH as esc, doc, getDoc, setDoc, updateDoc, serverTimestamp, applyTheme, applyBrandFonts } from './common.js?v=79';
 import { collection, getDocs, query, where, getCountFromServer, arrayUnion } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js';
 import { initializeAuth, connectAuthEmulator, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, indexedDBLocalPersistence, browserLocalPersistence }
@@ -356,6 +357,7 @@ let openSeq = 0;
 async function openClub(id) {
   const seq = ++openSeq;
   clubId = id;
+  mountNav({ active: 'admin', club: id });
   if (claims.role === 'super') try { localStorage.setItem('club', id); } catch (_) {}
   // The club's shape while its data arrives.
   $('club-name').innerHTML = '<span class="sk" style="display:inline-block;width:150px;height:20px;vertical-align:middle"></span>';

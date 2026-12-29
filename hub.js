@@ -1,5 +1,6 @@
 // tournaments.html?club=<id> — public list of a club's approved tournaments, in the club's brand.
 import { db, escH as esc, doc, getDoc, applyTheme, applyBrandFonts } from './common.js?v=79';
+import { mountNav } from './nav.js?v=1';
 import { collection, getDocs, query, where } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js';
 
 let clubId = new URLSearchParams(location.search).get('club') || '';
@@ -63,6 +64,7 @@ Object.assign(window, {
       clubId = cs[0].id;
       history.replaceState(null, '', `?club=${encodeURIComponent(clubId)}`);
     }
+    mountNav({ active: 'list', club: clubId });
     const club = (await getDoc(doc(db, 'clubs', clubId))).data();
     if (!club) throw new Error('club');
     const b = club.brand || {};

@@ -4,6 +4,7 @@ import {
   collection, addDoc, getDocs, updateDoc, deleteDoc, query, orderBy, FieldPath, runTransaction, deleteField, writeBatch
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 import { pickImage, attachDropZone } from "./uploader.js?v=73";
+import { mountNav } from './nav.js?v=1';
 import { t, initLang, setLang, getLang, applyStatic, fmtDate, tRound, tSlot } from './i18n.js?v=95';
 // Same Firebase config as below, so common.js's initializeApp returns this app (no duplicate).
 import { onColor, applyBrandFonts, EMU } from './common.js?v=79';
@@ -270,6 +271,7 @@ async function loadTournament() {
     if (secure && data.clubId && data.clubId !== tAccess.club)
       getDoc(doc(db, 'clubs', data.clubId)).then(c => { cardHold = c.data()?.cardHold === true && priceNum() > 0; clubName = c.data()?.name || ''; renderLevelForm(); renderRegisterPage(); }, () => {});
     tAccess = { club: data.clubId, branch: data.branchId };
+    mountNav({ active: 'tour', club: data.clubId, tour: { id: tId, name: data.meta?.name } });
     // Loading screen stays neutral white (styled in styles.css #view-loading)
     // Expiry check — show expired page and stop loading
     if (meta.expiresAt) {
