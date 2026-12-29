@@ -1,7 +1,7 @@
 // club.html — club / branch managers and the super-admin, for SECURE tournaments only.
 // Sign-in is Firebase Auth (email + password); every write is checked by firestore.rules
 // against the custom claims set by the inviteManager Cloud Function.
-import { fbApp, db, EMU, escH as esc, doc, getDoc, setDoc, updateDoc, serverTimestamp, applyTheme, applyBrandFonts } from './common.js?v=78';
+import { fbApp, db, EMU, escH as esc, doc, getDoc, setDoc, updateDoc, serverTimestamp, applyTheme, applyBrandFonts } from './common.js?v=79';
 import { collection, getDocs, query, where, getCountFromServer, arrayUnion } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js';
 import { initializeAuth, connectAuthEmulator, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, indexedDBLocalPersistence, browserLocalPersistence }
   from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js';
@@ -162,7 +162,8 @@ async function login() {
     await signInWithEmailAndPassword(auth, $('lg-email').value.trim(), $('lg-pw').value);
     mark('signed in');
   }
-  catch (e) { showErr('lg-err', e.code === 'auth/too-many-requests' ? 'יותר מדי ניסיונות. נסו שוב מאוחר יותר.' : 'מייל או סיסמה שגויים.'); }
+  catch (e) { showErr('lg-err', e.code === 'auth/too-many-requests' ? 'יותר מדי ניסיונות. נסו שוב מאוחר יותר.'
+    : ['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found', 'auth/invalid-email', 'auth/invalid-login-credentials'].includes(e.code) ? 'מייל או סיסמה שגויים.' : 'הכניסה לא הצליחה. בדקו את החיבור לאינטרנט ונסו שוב.'); }
   finally { btn.disabled = false; btn.textContent = 'כניסה'; }
 }
 async function resetPw() {

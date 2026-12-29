@@ -12,11 +12,11 @@
 <meta name="theme-color" content="#ffffff"/>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
-<link rel="stylesheet" href="styles.css?v=85"/>
+<link rel="stylesheet" href="styles.css?v=86"/>
 <style>
 .h { display: none !important; }
 .push-card { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap;
-  background: var(--bg2); border-radius: 16px; padding: 14px 18px; margin-bottom: 16px; box-shadow: 0 1px 2px rgba(0,0,0,.05); border-top: 0; }
+  background: var(--bg2); border-radius: 12px; padding: 14px 18px; margin-bottom: 20px; box-shadow: none; border-top: 0; }
 .push-card b { font-weight: 600; }
 .push-card .muted { font-size: 13px; margin-top: 2px; }
 .mgr-row { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 12px 0; border-bottom: 1px solid rgba(0,0,0,.06); }
@@ -24,15 +24,16 @@
 .mgr-flags { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 12px; }
 .flag { border-radius: 6px; padding: 3px 8px; background: var(--bg3); color: var(--text3); font-weight: 500; }
 .flag.on { background: var(--primary); color: var(--on-primary); }
-body { background: var(--bg); color: var(--text); font-family: 'Rubik', sans-serif; margin: 0; }
+body { background: var(--bg); color: var(--text); font-family: var(--font-ui); margin: 0; }
 .wrap { max-width: 760px; margin: 0 auto; padding: 16px; }
-.box { background: var(--bg2); border: 0; border-radius: 16px; padding: 20px; margin-bottom: 16px; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
-.box h2 { font-size: 17px; font-weight: 600; margin: 0 0 12px; letter-spacing: -.01em; }
+.box { background: var(--bg2); border: 0; border-radius: 12px; padding: 18px; margin-bottom: 20px; box-shadow: none; }
+.box h2 { font-size: 20px; font-weight: 700; margin: 0 0 12px; letter-spacing: -.02em; }
 #screen-login { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
 #screen-login .box { width: 100%; max-width: 380px; }
 .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
-.top h1 { font-size: 20px; font-weight: 700; margin: 0; letter-spacing: -.01em; }
+.top h1 { font-size: 28px; font-weight: 700; margin: 0; letter-spacing: -.025em; }
 .muted { color: var(--text3); font-size: 13px; }
+.mini.ok { font-weight: 600; }
 .err { color: var(--red, #c62828); font-size: 13px; margin-top: 8px; }
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .grid .full { grid-column: 1 / -1; }
@@ -66,10 +67,10 @@ textarea.form-input { min-height: 90px; font: inherit; }
 .sub { font-size: 14px; margin: 16px 0 8px; }
 .card .row-btn { flex: 1; margin: 0; }
 input[type=color].form-input { padding: 4px; height: 44px; }
-.tabs { display: flex; gap: 6px; margin-bottom: 16px; border-bottom: 1px solid var(--border); }
-.tab { padding: 10px 16px; border: none; border-bottom: 3px solid transparent; background: none; font: inherit; font-weight: 600;
-  color: var(--text3); cursor: pointer; margin-bottom: -1px; }
-.tab.on { color: var(--text); border-bottom-color: var(--primary); }
+.tabs { display: inline-flex; gap: 2px; margin-bottom: 18px; padding: 2px; border-radius: 10px; background: rgba(118,118,128,.12); }
+.tab { padding: 7px 16px; border: none; border-radius: 8px; background: none; font: inherit; font-size: 14px; font-weight: 500;
+  color: var(--text); cursor: pointer; }
+.tab.on { background: #fff; font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.12), 0 0 0 .5px rgba(0,0,0,.04); }
 .tab { transition: color .15s; }
 .count { background: var(--primary); color: var(--on-primary); border-radius: 999px; padding: 0 7px; font-size: 12px; margin-inline-start: 4px; }
 .box-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
@@ -233,6 +234,6 @@ catch (_) { document.getElementById('screen-login').classList.remove('h'); }
 </div>
 
 <div class="toast h" id="toast" role="status"></div>
-<script type="module" src="club.js?v=24"></script>
+<script type="module" src="club.js?v=25"></script>
 </body>
 </html>

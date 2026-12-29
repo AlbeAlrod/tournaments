@@ -1228,3 +1228,78 @@ body:lang(he) { letter-spacing: 0; }
 .lv-accept { display: flex; gap: 8px; align-items: center; font-weight: 500; cursor: pointer; }
 .lv-accept input { width: 20px; height: 20px; accent-color: var(--primary); }
 .note-plain { padding: 10px 14px; }
+
+/* ══════════════════════════════════════════════════════════════════════
+   Apple-style layer (iOS Health / Music feel). Neutrals are fixed system
+   greys; the club's color is only the tint (buttons, active tab, marks).
+   html:root beats the theme's :root, so these neutrals hold on every brand.
+   ══════════════════════════════════════════════════════════════════════ */
+html:root {
+  --bg: #f2f2f7; --bg2: #ffffff; --bg3: #f2f2f7; --surface: #e5e5ea;
+  --text: #000000; --text2: rgba(60,60,67,.85); --text3: rgba(60,60,67,.6);
+  --border: rgba(60,60,67,.12); --border2: rgba(60,60,67,.22);
+  --header-bg: rgba(249,249,249,.86); --nav-bg: rgba(249,249,249,.86);
+  --field-border: rgba(60,60,67,.18);
+  --shadow-sm: none; --r: 12px; --rs: 10px;
+  --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Hebrew", system-ui, "Heebo", "Rubik", sans-serif;
+}
+body { font-family: var(--font-ui); background: var(--bg); background-image: none; letter-spacing: -.003em; }
+/* The club's own font stays on its name, not on the whole UI */
+.lname, .page-header h2, .no-t-wrap h1 { font-family: var(--brand-font, var(--font-ui)); }
+
+/* Bars: translucent, hairline */
+header, .admin-bar { background: var(--header-bg); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: .5px solid var(--border2); }
+.sticky-block, body.admin-mode .sticky-block, body.master-mode .sticky-block { box-shadow: none; }
+nav { border-bottom: .5px solid var(--border2); -webkit-backdrop-filter: saturate(180%) blur(20px); }
+.lname { font-weight: 700; font-size: 19px; letter-spacing: -.02em; }
+.lmark { border-radius: 11px; }
+
+/* Tabs: a segmented control */
+.admin-bar ~ .sticky-block nav { padding: 8px 16px; gap: 2px; }
+.admin-bar ~ .sticky-block .tab { min-height: 34px; padding: 0 14px; border-radius: 9px; font-size: 14px; font-weight: 500; color: var(--text); }
+.admin-bar ~ .sticky-block .tab:hover { background: rgba(118,118,128,.12); }
+.admin-bar ~ .sticky-block .tab.on { background: #fff; color: #000; font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0,0,0,.12), 0 0 0 .5px rgba(0,0,0,.04); }
+.admin-bar ~ .sticky-block nav { background: rgba(242,242,247,.9); }
+
+/* Large title */
+main { padding-top: 20px; }
+.page-header h2 { font-size: 32px; font-weight: 700; letter-spacing: -.025em; }
+.page-header p { font-size: 15px; color: var(--text3); }
+
+/* Grouped, inset cards: white, no borders, no shadows */
+.info-box, .reg-row, .reg-note, .d-info, .card-box, .sk-box { border: 0; box-shadow: none; border-radius: 12px; }
+.info-box { color: var(--text2); }
+.reg-row { border-inline-start: 0 !important; position: relative; }
+.reg-row.status-approved::before, .reg-row.status-pending::before, .reg-row.status-rejected::before {
+  content: ''; position: absolute; inset-inline-start: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 2px; }
+.reg-row.status-approved::before { background: #34c759; }
+.reg-row.status-pending::before { background: #ff9f0a; }
+.reg-row.status-rejected::before { background: #ff3b30; }
+
+/* Fields: iOS text fields */
+.form-row label { font-size: 13px; font-weight: 400; color: var(--text3); margin-bottom: 6px; }
+.form-input { background: #fff; border: .5px solid var(--field-border); border-radius: 10px; font-size: 17px; min-height: 44px; }
+.form-input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 25%, transparent); }
+textarea.form-input { font-size: 16px; }
+
+/* Buttons: filled tint for the main action, quiet for the rest */
+.submit-btn { min-height: 50px; border-radius: 12px; font-size: 17px; font-weight: 600; letter-spacing: -.01em; box-shadow: none; }
+.submit-btn:active { transform: scale(.985); }
+.reg-btn { border-radius: 8px; font-weight: 500; }
+.admin-toggle { border: 0; background: rgba(118,118,128,.12); color: var(--text); font-weight: 500; }
+
+/* Status badges: soft system tints */
+.status-badge { border-radius: 6px; font-weight: 600; }
+.paid-badge { border-radius: 6px; }
+
+/* "About you" cards and chips */
+.lv-card { border: 0; border-radius: 12px; background: #fff; }
+.lv-chip { border: 0; background: rgba(118,118,128,.12); font-size: 15px; padding: 8px 14px; }
+.lv-chip.on { background: var(--primary); color: var(--on-primary); }
+
+/* Skeleton on the grey background */
+.sk { background: linear-gradient(90deg, #e5e5ea 0%, #f2f2f7 45%, #e5e5ea 90%); background-size: 220% 100%; }
+.sk-box .sk { background: linear-gradient(90deg, #f2f2f7 0%, #fafafa 45%, #f2f2f7 90%); background-size: 220% 100%; }
+#view-loading { background: var(--bg); }

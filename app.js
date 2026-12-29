@@ -4,9 +4,9 @@ import {
   collection, addDoc, getDocs, updateDoc, deleteDoc, query, orderBy, FieldPath, runTransaction, deleteField, writeBatch
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 import { pickImage, attachDropZone } from "./uploader.js?v=73";
-import { t, initLang, setLang, getLang, applyStatic, fmtDate, tRound, tSlot } from './i18n.js?v=88';
+import { t, initLang, setLang, getLang, applyStatic, fmtDate, tRound, tSlot } from './i18n.js?v=89';
 // Same Firebase config as below, so common.js's initializeApp returns this app (no duplicate).
-import { onColor, applyBrandFonts, EMU } from './common.js?v=78';
+import { onColor, applyBrandFonts, EMU } from './common.js?v=79';
 import { buildDE, deDeps, resolveDE } from './core/de.js?v=1';
 import { waiverFor, waiverHTML, initWaiver, readWaiver, openSignDialog, closeSignDialog, openWaiverViewer } from './waiver.js?v=1';
 
@@ -657,7 +657,9 @@ async function trySecureLogin() {
     applySecureRole(role);
     if (meta.phase === 'registration' && document.getElementById('page-register')?.classList.contains('on')) goPage('registrations');
   } catch(e) {
-    loginFailed(e.code === 'auth/too-many-requests' ? 'admin.tooMany' : 'admin.emailPwWrong');
+    // Only a real credential error says "wrong"; a network or server hiccup says so.
+    console.warn('sign-in', e.code);
+    loginFailed(e.code === 'auth/too-many-requests' ? 'admin.tooMany' : ['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found', 'auth/invalid-email', 'auth/invalid-login-credentials'].includes(e.code) ? 'admin.emailPwWrong' : 'admin.signInFailed');
   } finally { btn.disabled = false; btn.textContent = t('admin.loginBtn'); }
 }
 
