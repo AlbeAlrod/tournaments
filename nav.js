@@ -16,7 +16,10 @@ export const isManagerDevice = () => ls('panelSignedIn') === '1';
 export function mountNav({ active, club, tour } = {}) {
   if (!isManagerDevice()) return;
   if (club) ls('club', club);
-  if (tour?.id) ls('lastTour', JSON.stringify({ id: tour.id, name: tour.name || '' }));
+  if (tour?.id) {
+    let prev = null; try { prev = JSON.parse(ls('lastTour') || 'null'); } catch (_) {}
+    ls('lastTour', JSON.stringify({ id: tour.id, name: tour.name || (prev?.id === tour.id ? prev.name : '') }));
+  }
   club = club || ls('club') || '';
   let last = null; try { last = JSON.parse(ls('lastTour') || 'null'); } catch (_) {}
   const items = [
@@ -39,7 +42,7 @@ export function mountNav({ active, club, tour } = {}) {
       e.preventDefault();
       bar.querySelector('a.on')?.classList.remove('on');
       a.classList.add('on'); place(a);
-      setTimeout(() => { location.href = a.href; }, 180);
+      location.href = a.href;   // at once: the old page stays on screen, gliding, until the new one is ready
     };
   });
   // Inside a tournament: a back button to all of the club's tournaments.
