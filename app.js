@@ -3,14 +3,14 @@ import {
   getFirestore, doc, getDoc, setDoc, onSnapshot, serverTimestamp,
   collection, addDoc, getDocs, updateDoc, deleteDoc, query, orderBy, FieldPath, runTransaction, deleteField, writeBatch
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
-import { pickImage, attachDropZone } from "./uploader.js?v=73";
-import { mountNav } from './nav.js?v=5';
-import { t, initLang, setLang, getLang, applyStatic, fmtDate, tRound, tSlot } from './i18n.js?v=99';
+import { pickImage, attachDropZone } from "./uploader.js?v=74";
+import { mountNav, isManagerDevice } from './nav.js?v=5';
+import { t, initLang, setLang, getLang, applyStatic, fmtDate, tRound, tSlot } from './i18n.js?v=100';
 // Same Firebase config as below, so common.js's initializeApp returns this app (no duplicate).
 import { onColor, applyBrandFonts, EMU } from './common.js?v=79';
 import { buildDE, deDeps, resolveDE } from './core/de.js?v=1';
 import { koFirstRound } from './core/ko.js?v=1';
-import { waiverFor, waiverHTML, initWaiver, readWaiver, openSignDialog, closeSignDialog, openWaiverViewer } from './waiver.js?v=1';
+import { waiverFor, waiverHTML, initWaiver, readWaiver, openSignDialog, closeSignDialog, openWaiverViewer } from './waiver.js?v=2';
 
 // ============ FIREBASE ============
 const firebaseConfig = {
@@ -67,7 +67,6 @@ let START_HASH = location.hash;
 let adminLevel = 0;    // 0=view  1=admin(scores in tournament)  2=manager(full in reg + scores)
 let admin = false;
 let superAdmin = false;
-let loginRole = 'admin';
 
 let activeCat = null;  // selected category id for tournament views
 let regFilter = 'all'; // pending|approved|rejected|all
@@ -86,12 +85,6 @@ let playerDB = []; // [{name, phone}]
 // ============ HTML ESCAPE ============
 const escH = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const fsi = s => '⁨' + s + '⁩';
-
-// ============ SHA-256 ============
-async function sha256(str) {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
-  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,'0')).join('');
-}
 
 // ============ DISPLAY NAME — removes "ו" connector between partner names ============
 // "תום ומוריאל" → "תום מוריאל"  |  "מרג' ואילי" → "מרג' אילי"
@@ -300,10 +293,10 @@ async function loadTournament() {
     if (!state[cat.id]) state[cat.id] = { roster:[], groups:[], sched:[], ko:[] };
   });
 
-  if (secure) watchSecureAuth();
+  if (secure || isManagerDevice()) watchSecureAuth();
   // Registrations: live listener (Participants / my-registration status update by themselves)
-  // Registrations hold phone numbers: viewers only need them before the tournament starts.
-  if (meta.phase !== 'tournament') subscribeRegistrations();
+  // Viewers only need them before the tournament starts; a legacy tournament shows them to the super-admin only (setRole).
+  if (secure && meta.phase !== 'tournament') subscribeRegistrations();
 
   // Live listener
   // Our own pending writes echo back first (hasPendingWrites): skip those; the
@@ -548,68 +541,11 @@ function applyTheme(primary, secondary) {
 function adminClick() {
   if (admin) {
     adminLevel = 0; admin = false; superAdmin = false;
-    try { sessionStorage.removeItem(AUTH_KEY()); } catch(_) {}
-    if (secure) secAuth().then(([m, a]) => m.signOut(a));
+    secAuth().then(([m, a]) => m.signOut(a));
     refreshAdmin(); rerender(); return;
   }
-  loginRole = 'admin';
-  updateRoleButtons();
-  // Club tournament: managers sign in with their own email + password only.
-  document.getElementById('pw-email-row').classList.toggle('h', !secure);
-  document.getElementById('pw-roles').classList.toggle('h', secure);
-  document.getElementById('role-hint').classList.toggle('h', secure);
-  document.getElementById('pw-forgot').classList.toggle('h', !secure);
   document.getElementById('pw-modal').classList.remove('h');
-  setTimeout(() => document.getElementById('pw-inp').focus(), 80);
-}
-
-function selectLoginRole(role) {
-  loginRole = role;
-  updateRoleButtons();
-  document.getElementById('pw-inp').focus();
-}
-
-function updateRoleButtons() {
-  ['admin','master'].forEach(role => {
-    const el = document.getElementById('role-btn-' + role);
-    el?.classList.toggle('on', loginRole === role);
-    el?.setAttribute('aria-pressed', loginRole === role);
-  });
-  const hint = document.getElementById('role-hint');
-  if (hint) hint.textContent = t(loginRole === 'master' ? 'admin.roleMasterHint' : 'admin.roleAdminHint');
-}
-
-async function tryLogin() {
-  if (secure) return trySecureLogin();
-  const val      = document.getElementById('pw-inp').value.trim();
-  const field    = loginRole === 'master' ? 'masterPassword' : 'adminPassword';
-  const expected = meta[field];
-  if (!val || !expected) {
-    document.getElementById('pw-err').classList.remove('h');
-    document.getElementById('pw-inp').value = '';
-    document.getElementById('pw-inp').focus();
-    return;
-  }
-  const hashed = await sha256(val);
-  const isHash  = expected.length === 64 && /^[0-9a-f]+$/.test(expected);
-  const match   = isHash ? hashed === expected : val === expected;
-  if (match) {
-    // Auto-migrate plain-text → hash
-    if (!isHash) {
-      try {
-        await updateDoc(doc(db,'tournaments',tId),{[`meta.${field}`]: hashed});
-        meta[field] = hashed;
-      } catch(_) {}
-    }
-    setRole(loginRole);
-    try { sessionStorage.setItem(AUTH_KEY(), JSON.stringify({ role: loginRole, h: hashed })); } catch(_) {}
-    closeLogin(); refreshAdmin(); rerender();
-    if (meta.phase === 'registration' && document.getElementById('page-register')?.classList.contains('on')) goPage('registrations');
-  } else {
-    document.getElementById('pw-err').classList.remove('h');
-    document.getElementById('pw-inp').value = '';
-    document.getElementById('pw-inp').focus();
-  }
+  setTimeout(() => document.getElementById('pw-email').focus(), 80);
 }
 
 // Club staff (club owner, branch manager, super) manage as master; a tournament-password
@@ -620,7 +556,7 @@ const securePerm = c => c.tours?.[tId] ? c.tours[tId] : c.tid === tId ? c.trole
 
 function applySecureRole(role) {
   if (!role || (admin && adminLevel === (role === 'master' ? 2 : 1))) return;
-  setRole(role); loadContacts();
+  setRole(role); loadContacts(); loadPlayerDB();
   if (firebaseReady) { refreshAdmin(); rerender(); }   // before boot, renderAll picks the role up
 }
 
@@ -648,7 +584,7 @@ function loginFailed(key) {
   document.getElementById('pw-inp').focus();
 }
 
-async function trySecureLogin() {
+async function tryLogin() {
   const pw = document.getElementById('pw-inp').value;
   const email = document.getElementById('pw-email').value.trim();
   if (!pw || !email) return loginFailed('admin.emailPwWrong');
@@ -686,21 +622,6 @@ function setRole(role) {
   admin      = true;
   superAdmin = adminLevel === 2;
   subscribeRegistrations();
-}
-
-// Login survives reloads for this browser tab (sessionStorage, per tournament).
-// Stores the password hash and re-checks it, so a changed password logs out.
-const AUTH_KEY = () => 'luz.auth.' + tId;
-async function restoreLogin() {
-  if (secure) return;   // Firebase Auth keeps the session; watchSecureAuth restores the role
-  let s = null;
-  try { s = JSON.parse(sessionStorage.getItem(AUTH_KEY()) || 'null'); } catch(_) {}
-  if (!s || !['admin','master'].includes(s.role)) return;
-  const expected = meta[s.role === 'master' ? 'masterPassword' : 'adminPassword'];
-  if (!expected) return;
-  const isHash = expected.length === 64 && /^[0-9a-f]+$/.test(expected);
-  if (s.h === (isHash ? expected : await sha256(expected))) setRole(s.role);
-  else try { sessionStorage.removeItem(AUTH_KEY()); } catch(_) {}
 }
 
 function closeLogin() {
@@ -808,7 +729,7 @@ function findDuplicateReg(p1, p2, phone, catId) {
     pairKey(r.p1, r.p2) === key || (phone && normPhone(r.phone) === phone)));
 }
 const statusTxt = st => t('admin.status.' + st);
-const regAccepting = () => !!meta.regOpen && meta.phase === 'registration';
+const regAccepting = () => secure && !!meta.regOpen && meta.phase === 'registration';
 
 // "My registrations" — every pair registered from this browser, per tournament.
 // Older builds stored one {regId} under luz.myReg.<tId>; it is folded into the list.
@@ -940,13 +861,13 @@ function showWaivers() {
   openWaiverViewer({ regs: registrations, catName, load: async password => (await callFn('listWaivers', { tId, password })).waivers });
 }
 async function setWaiverPw() {
-  const sup = document.getElementById('wpw-super'), nw = document.getElementById('wpw-new');
+  const nw = document.getElementById('wpw-new');
   if (nw.value.length < 6) { toast('סיסמת הצפייה צריכה לפחות 6 תווים'); return; }
   try {
-    await callFn('setWaiverPassword', { tId, superPassword: sup.value, password: nw.value });
-    sup.value = nw.value = '';
+    await callFn('setWaiverPassword', { tId, password: nw.value });
+    nw.value = '';
     toast('סיסמת הצפייה נשמרה');
-  } catch(e) { toast(e.code === 'functions/permission-denied' ? 'סיסמת מנהל המערכת שגויה' : e.code === 'functions/resource-exhausted' ? 'יותר מדי ניסיונות, נסו בעוד רבע שעה' : 'השמירה נכשלה'); }
+  } catch(e) { toast('השמירה נכשלה'); }
 }
 function mountRegWaiver() {
   const box = document.getElementById('frm-waiver'), w = curWaiver();
@@ -4399,9 +4320,8 @@ function renderSettings() {
     </div>
     ${meta.waiver ? `<div class="sett-row" style="flex-direction:column;align-items:stretch">
       <div class="sett-label"><span class="sett-name">סיסמת צפייה בכתבי ויתור</span>
-        <span class="d-muted">למנהלי הטורניר. הקביעה דורשת את סיסמת מנהל המערכת (admin.html), והבדיקה נעשית בשרת.</span></div>
+        <span class="d-muted">למנהלי הטורניר. הבדיקה נעשית בשרת.</span></div>
       <div class="sett-ctrl" style="display:flex;gap:8px;flex-wrap:wrap">
-        <input class="text-inp" id="wpw-super" type="password" dir="ltr" placeholder="סיסמת מנהל מערכת" autocomplete="off" style="width:170px"/>
         <input class="text-inp" id="wpw-new" type="password" dir="ltr" placeholder="סיסמת צפייה חדשה" autocomplete="new-password" style="width:170px"/>
         <button class="add-cat-btn" onclick="setWaiverPw()">שמירה</button>
       </div></div>` : ''}`}
@@ -5118,7 +5038,7 @@ function renderAllInner() {
 Object.assign(window, {
   setLevel,
   signWaiver, copySignLink, showWaivers, setWaiverPw,
-  adminClick, selectLoginRole, tryLogin, closeLogin, inviteTM, removeTM, resetLoginPw, setCatOrder, setKoSplit, enterCard, uploadReceipt, showReceipt,
+  adminClick, tryLogin, closeLogin, inviteTM, removeTM, resetLoginPw, setCatOrder, setKoSplit, enterCard, uploadReceipt, showReceipt,
   openStartModal, closeStartModal, confirmStartTournament,
   goPage, setCat, setCourt,
   submitRegistration, cancelMyRegistration, registerAnother, setRegStatus, setRegPaid, setRegFilter,
@@ -5142,7 +5062,7 @@ Object.assign(window, {
 
 // ============ PLAYER DATABASE ============
 async function loadPlayerDB() {
-  if (secure) return;
+  if (secure || !superAdmin) return;
   try {
     PLAYERS_REF = doc(db, 'players', 'global');
     const snap = await getDoc(PLAYERS_REF);
@@ -5231,7 +5151,7 @@ async function inviteTM() {
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { toast(t('errors.emailInvalid')); return; }
   try {
     const { link } = await callFn('inviteTournamentManager', { tId, email, trole: document.getElementById('tm-role').value });
-    const msg = t('settings.tmMsg', { name: meta.name || '', link, url: location.href });
+    const msg = t(link ? 'settings.tmMsg' : 'settings.tmMsgOld', { name: meta.name || '', link, url: location.href });
     document.getElementById('tm-msg').value = msg;
     document.getElementById('tm-wa').href = 'https://wa.me/?text=' + encodeURIComponent(msg);
     document.getElementById('tm-out').classList.remove('h');
@@ -5335,10 +5255,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   applyStatic();
 
   activeCat = null;
-  await restoreLogin();
   firebaseReady = true;
   if (admin) { restoreUnsaved(); flushScoreWrites(); }
-  loadPlayerDB(); // load player database in background
   document.getElementById('view-loading').classList.add('h');
   document.getElementById('view-app').classList.remove('h');
 

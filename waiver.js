@@ -162,7 +162,7 @@ export function openWaiverViewer({ load, regs, catName }) {
   document.getElementById('wv-close').onclick = closeWaiverViewer;
   pw.onkeydown = e => { if (e.key === 'Enter') go(); };
   document.getElementById('wv-go').onclick = go;
-  pw.focus();
+  load('').then(list => { document.getElementById('wv-login')?.remove(); render(list); }, () => pw.focus());
 
   async function go() {
     const err = document.getElementById('wv-err');

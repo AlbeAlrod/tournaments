@@ -235,7 +235,7 @@ catch (_) { document.getElementById('screen-login').classList.remove('h'); }
         <div id="inv-err" class="err h" role="alert"></div>
         <div id="club-mgrs" class="h"></div>
         <div id="inv-out" class="h" style="margin-top:14px">
-          <p class="muted">שלחו למנהל את ההודעה. הקישור מאפשר לו לקבוע סיסמה.</p>
+          <p class="muted">שלחו למנהל את ההודעה.</p>
           <textarea class="form-input" id="inv-link" readonly dir="auto"></textarea>
           <div class="btns" style="margin-top:8px">
             <button class="mini" onclick="copyText(document.getElementById('inv-link').value)">העתקה</button>
@@ -249,6 +249,6 @@ catch (_) { document.getElementById('screen-login').classList.remove('h'); }
 
 <div class="toast h" id="toast" role="status"></div>
 <script type="module">import { mountNav } from './nav.js?v=5'; mountNav({ active: 'admin' });</script>
-<script type="module" src="club.js?v=34"></script>
+<script type="module" src="club.js?v=35"></script>
 </body>
 </html>

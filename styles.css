@@ -698,12 +698,6 @@ input:focus-visible + .toggle-slider { outline: 2px solid var(--primary); outlin
 .mbtn-cancel { background: transparent; border: 1px solid var(--border2); color: var(--text2); font-weight: 500; }
 /* Login role buttons. app.js also writes an inline style on them
    (updateRoleButtons); these rules take over once that is removed. */
-#role-btn-admin, #role-btn-master { flex: 1; min-height: var(--tap); padding: 0 8px; border-radius: var(--rs);
-  border: 1px solid var(--border2); background: transparent; color: var(--primary-text);
-  font-family: inherit; font-size: var(--fs-md); font-weight: 500; cursor: pointer; }
-#role-btn-admin.on, #role-btn-master.on { background: var(--primary); border-color: var(--primary);
-  color: var(--on-primary); text-shadow: var(--on-primary-shadow); }
-
 /* Language switch (עב | EN) in the header. Scoped to the tournament app
    (index.html has #admin-bar before the sticky block); league.css has its own. */
 .admin-bar ~ .sticky-block .langsw { display: inline-flex; align-items: center; flex-shrink: 0;
@@ -1160,7 +1154,6 @@ body:lang(he) { letter-spacing: 0; }
 .paid-badge.no { background: rgba(180,83,9,.10); color: #92400E; }
 
 /* Login role hint under the role buttons */
-.role-hint { font-size: var(--fs-xs); color: var(--text2); margin: -4px 0 12px; line-height: 1.4; }
 
 /* Secure tournaments: waitlist + needs attention */
 .badge-waitlist { background: rgba(37,99,235,.10); color: #1E40AF; }

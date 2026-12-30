@@ -3,8 +3,8 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     // Two models side by side:
-    //  - LEGACY tournaments (no `secure` field): exactly the open model described in
-    //    SECURITY.md, unchanged, so tournaments already running are not disturbed.
+    //  - LEGACY tournaments (no `secure` field): closed. Anyone may view the tournament page;
+    //    only the super-admin writes or reads registrations (they hold phone numbers).
     //  - SECURE tournaments (`secure: true`, set at creation, can never be removed or
     //    added later): writes need a Firebase Auth token whose claims match the club,
     //    branch or tournament. Claims are set only by Cloud Functions (functions/).
@@ -68,10 +68,10 @@ service cloud.firestore {
 
     match /tournaments/{tId} {
       allow read:   if true;
-      allow create: if isSecure(request.resource.data) ? secureCreateOk(tId) : true;
+      allow create: if isSecure(request.resource.data) ? secureCreateOk(tId) : isSuper();
       allow update: if isSecure(resource.data)
                     ? secureUpdateOk(tId)
-                    : (!('secure' in request.resource.data)
+                    : (isSuper() && !('secure' in request.resource.data)
                        && keepsContent()
                        && lockKept('managerPasswordHash')
                        && lockKept('adminPasswordHash'));
@@ -79,20 +79,20 @@ service cloud.firestore {
 
       function parent() { return get(/databases/$(database)/documents/tournaments/$(tId)).data; }
 
-      // Legacy: name + phone, world-readable and writable (see SECURITY.md).
+      // Legacy: name + phone in the open doc, so the super-admin only.
       // Secure: no contact details here. Players register through the registerPair
       // function; managers may add a pair directly (late add), without contact fields.
       match /registrations/{rId} {
-        allow read: if true;
+        allow read: if isSecure(parent()) || isSuper();
         allow create: if isSecure(parent())
                       ? canManage(parent(), tId) && !request.resource.data.keys().hasAny(['phone', 'email'])
-                      : true;
+                      : isSuper();
         allow update: if isSecure(parent())
                       ? canManage(parent(), tId)
                         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
                              ['status', 'paid', 'paid1', 'paid2', 'category', 'p1', 'p2', 'approvedAt', 'payDeadline', 'waitAt'])
-                      : true;
-        allow delete: if isSecure(parent()) ? canManage(parent(), tId) : true;
+                      : isSuper();
+        allow delete: if isSecure(parent()) ? canManage(parent(), tId) : isSuper();
 
         // Phone + email of a secure registration: managers of that tournament only.
         match /private/{doc} {
@@ -124,39 +124,14 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // Global player directory (name + phone) used for autocomplete by legacy tournaments.
+    // Player directory (name + phone) of the legacy tournaments.
     match /players/{doc} {
-      allow read, write: if true;
+      allow read, write: if isSuper();
     }
 
-    // Legacy super-admin credential hash (admin.html). Never writable from the client.
-    match /config/{doc} {
-      allow read:  if true;
-      allow write: if false;
-    }
-
-    // Signed waivers (כתב ויתור): anyone may ADD one, nobody can read, change or delete
-    // it from the site. Managers read them through the listWaivers Cloud Function.
+    // Signed waivers (כתב ויתור) belong to legacy tournaments, now closed: server only (listWaivers).
     match /waivers/{id} {
-      allow create: if request.resource.data.keys().hasOnly(['tId', 'regId', 'player', 'fullName', 'idNum', 'phone',
-                         'agreed', 'consentPhotos', 'signature', 'version', 'tournamentName', 'tournamentDate', 'ua', 'signedAt'])
-                    && request.resource.data.tId is string
-                    && exists(/databases/$(database)/documents/tournaments/$(request.resource.data.tId))
-                    && request.resource.data.regId is string && request.resource.data.regId.size() <= 40
-                    && request.resource.data.player in [1, 2]
-                    && request.resource.data.fullName is string && request.resource.data.fullName.size() >= 3 && request.resource.data.fullName.size() <= 60
-                    && request.resource.data.idNum.matches('^[0-9]{5,9}$')
-                    && request.resource.data.phone is string && request.resource.data.phone.size() <= 20
-                    && request.resource.data.agreed == true
-                    && request.resource.data.consentPhotos is bool
-                    && request.resource.data.signature is string && request.resource.data.signature.size() < 300000
-                    && request.resource.data.signature.matches('^data:image/png;base64,.*')
-                    && request.resource.data.version is string && request.resource.data.version.size() <= 60
-                    && request.resource.data.tournamentName is string && request.resource.data.tournamentName.size() <= 120
-                    && request.resource.data.tournamentDate is string && request.resource.data.tournamentDate.size() <= 40
-                    && request.resource.data.ua is string && request.resource.data.ua.size() <= 200
-                    && request.resource.data.signedAt == request.time;
-      allow read, update, delete: if false;
+      allow read, write: if false;
     }
 
     // Deny everything else (prevents writing to arbitrary new collections).

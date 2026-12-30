@@ -1,7 +1,7 @@
 import { test, before, after, beforeEach } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
-import { doc, setDoc, updateDoc, getDoc, addDoc, collection } from 'firebase/firestore';
+import { doc, setDoc, updateDoc, getDoc, getDocs, getCountFromServer, addDoc, collection, query, where } from 'firebase/firestore';
 
 let env;
 before(async () => {
@@ -21,10 +21,34 @@ const sup = () => as('sup', { role: 'super' });
 const secureT = (extra = {}) => ({ secure: true, clubId: 'mentor', branchId: 'yafo', approval: 'pending', meta: { name: 'T' }, ...extra });
 const seed = (path, data) => env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), path), data));
 
-test('legacy tournament: unchanged open model', async () => {
-  await assertSucceeds(setDoc(doc(anon(), 'tournaments/old'), { meta: { name: 'x' } }));
-  await assertSucceeds(updateDoc(doc(anon(), 'tournaments/old'), { 'meta.name': 'y' }));
-  await assertSucceeds(addDoc(collection(anon(), 'tournaments/old/registrations'), { p1: 'a', p2: 'b', phone: '0501234567' }));
+test('legacy tournaments are closed: public page only, everything else is the super-admin', async () => {
+  await seed('tournaments/old', { meta: { name: 'x' } });
+  await seed('tournaments/old/registrations/r1', { p1: 'a', p2: 'b', phone: '0501234567' });
+  await seed('players/global', { list: [{ name: 'a', phone: '0501234567' }] });
+  await seed('config/superAdmin', { password: 'hash' });
+  for (const db of [anon(), owner()]) {
+    await assertSucceeds(getDoc(doc(db, 'tournaments/old')));
+    await assertFails(updateDoc(doc(db, 'tournaments/old'), { 'meta.name': 'y' }));
+    await assertFails(setDoc(doc(db, 'tournaments/fake'), { clubId: 'mentor', approval: 'approved', meta: { name: 'x' } }));
+    await assertFails(getDoc(doc(db, 'tournaments/old/registrations/r1')));
+    await assertFails(getDocs(collection(db, 'tournaments/old/registrations')));
+    await assertFails(addDoc(collection(db, 'tournaments/old/registrations'), { p1: 'a', p2: 'b' }));
+    await assertFails(getDoc(doc(db, 'players/global')));
+    await assertFails(setDoc(doc(db, 'players/global'), { list: [] }));
+    await assertFails(getDoc(doc(db, 'config/superAdmin')));
+  }
+  await assertSucceeds(updateDoc(doc(sup(), 'tournaments/old'), { 'meta.name': 'y' }));
+  await assertSucceeds(getDocs(collection(sup(), 'tournaments/old/registrations')));
+  await assertSucceeds(getDoc(doc(sup(), 'players/global')));
+});
+
+test('club tournaments: the public still lists tournaments and registrations as before', async () => {
+  await seed('tournaments/a', secureT({ approval: 'approved' }));
+  await seed('tournaments/a/registrations/r1', { p1: 'a', p2: 'b', category: 'c1', status: 'approved' });
+  await assertSucceeds(getDocs(query(collection(anon(), 'tournaments'), where('clubId', '==', 'mentor'), where('approval', '==', 'approved'))));
+  await assertSucceeds(getDocs(collection(anon(), 'tournaments/a/registrations')));
+  await assertSucceeds(getDocs(query(collection(anon(), 'tournaments/a/registrations'), where('status', '==', 'approved'))));
+  await assertSucceeds(getCountFromServer(collection(owner(), 'tournaments/a/registrations')));
 });
 
 test('legacy tournament cannot be turned secure, and anon cannot create a secure one', async () => {

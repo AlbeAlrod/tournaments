@@ -595,14 +595,14 @@ async function invite() {
   $('inv-out').classList.add('h');
   try {
     const { data } = await inviteManager({ email, role, clubId, branchId });
-    const msg = `הוזמנת לנהל טורנירים. לקביעת סיסמה: ${data.link}\nאחר כך נכנסים כאן: ${new URL(`club.html?club=${encodeURIComponent(clubId)}`, location.href).href}`;
+    const msg = `הוזמנת לנהל טורנירים. ${data.link ? `לקביעת סיסמה: ${data.link}\nאחר כך נכנסים כאן:` : 'נכנסים עם המייל והסיסמה שלך (אם אין או שכחת: "שכחתי סיסמה"):'} ${new URL(`club.html?club=${encodeURIComponent(clubId)}`, location.href).href}`;
     $('inv-link').value = msg;
     $('inv-wa').href = 'https://wa.me/?text=' + encodeURIComponent(msg);
     $('inv-out').classList.remove('h');
     $('inv-email').value = '';
     loadClubManagers();
   } catch (e) {
-    showErr('inv-err', e.code === 'functions/permission-denied' ? 'אין לך הרשאה להזמין את המנהל הזה.'
+    showErr('inv-err', e.message === 'has-role' ? 'למייל הזה כבר יש תפקיד אחר במערכת. פנו למנהל המערכת.' : e.code === 'functions/permission-denied' ? 'אין לך הרשאה להזמין את המנהל הזה.'
       : e.code === 'functions/invalid-argument' ? 'בדקו את כתובת המייל.' : 'ההזמנה נכשלה.');
   }
 }

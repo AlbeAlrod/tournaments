@@ -123,6 +123,25 @@ test('inviteManager: super invites owners, owners invite branch managers of thei
   assert.equal(await code(call('inviteManager', { email: 'b3@m.co', role: 'branch', clubId: 'mentor', branchId: 'nope' })), 'functions/not-found');
 });
 
+test('invites never hand out a password link, or change the role, of an existing account', async () => {
+  await aauth.createUser({ uid: 'boss', email: 'boss@m.co' });
+  await aauth.setCustomUserClaims('boss', { role: 'super' });
+  await aauth.createUser({ uid: 'far', email: 'far@m.co' });
+  await aauth.setCustomUserClaims('far', { role: 'owner', club: 'other' });
+  const claims = async uid => (await aauth.getUser(uid)).customClaims;
+
+  await signInAs('own', { role: 'owner', club: 'mentor' });
+  assert.equal((await call('inviteTournamentManager', { tId: 'sec', email: 'boss@m.co', trole: 'admin' })).link, '');
+  assert.equal((await claims('boss')).role, 'super');
+  for (const email of ['boss@m.co', 'far@m.co'])
+    assert.equal(await code(call('inviteManager', { email, role: 'branch', clubId: 'mentor', branchId: 'yafo' })), 'functions/permission-denied');
+  assert.deepEqual(await claims('far'), { role: 'owner', club: 'other' });
+
+  assert.ok((await call('inviteManager', { email: 'new@m.co', role: 'branch', clubId: 'mentor', branchId: 'yafo' })).link.startsWith('http'));
+  assert.equal((await call('inviteManager', { email: 'new@m.co', role: 'branch', clubId: 'mentor', branchId: 'yafo' })).link, '');
+  await signOut(auth);
+});
+
 test('fixing mistakes: a wrong manager, branch, tournament branch and club', async () => {
   const boss = { role: 'owner', club: 'fix' };
   await adb.doc('clubs/fix').set({ name: 'F' });

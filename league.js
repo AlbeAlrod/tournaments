@@ -11,9 +11,14 @@
 // ============================================================================
 
 import {
-  db, doc, getDoc, setDoc, onSnapshot, serverTimestamp,
+  fbApp, db, doc, getDoc, setDoc, onSnapshot, serverTimestamp,
   escH, sha256, applyTheme, onColor, focusSnapshot, focusRestore
 } from './common.js?v=2';
+import { isManagerDevice } from './nav.js?v=5';
+
+// הכתיבה לליגה מותרת רק למנהל המערכת (firestore.rules): אם המכשיר מחובר לפאנל, החשבון מצורף לכל כתיבה.
+if (isManagerDevice()) import('https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js').then(m =>
+  m.initializeAuth(fbApp, { persistence: [m.indexedDBLocalPersistence, m.browserLocalPersistence] })).catch(() => {});
 
 // שלוש השפות של העמודים הציבוריים. ראו league-i18n.js — כולל ההחלטה
 // שהכיוון נשאר RTL בכל שפה, כי שמות הקבוצות נשארים עברית.

@@ -311,11 +311,14 @@
       <div class="adm-lmark"><span>T</span></div>
       <h1>ניהול טורנירים</h1>
     </div>
-    <p class="login-sub">הזינו את סיסמת מנהל המערכת כדי לנהל טורנירים.</p>
+    <p class="login-sub">טורנירים מהמערכת הישנה. כניסה למנהל המערכת בלבד.</p>
+    <div class="form-row">
+      <input class="form-input" type="email" dir="ltr" autocomplete="username" id="adm-email" placeholder="מייל"/>
+    </div>
     <div class="form-row">
       <input class="form-input" type="password" autocomplete="current-password" id="adm-pw" placeholder="סיסמה"/>
     </div>
-    <div id="adm-pw-err" class="pw-err h">סיסמה שגויה.</div>
+    <div id="adm-pw-err" class="pw-err h">מייל או סיסמה שגויים, או שאין לחשבון הרשאה.</div>
     <button class="submit-btn" style="margin-top:14px" onclick="checkAdminPw()">כניסה</button>
   </div>
 </div>
@@ -336,7 +339,7 @@
       <h2>כל הטורנירים</h2>
       <div style="display:flex;gap:8px">
         <button class="refresh-btn" onclick="loadTournaments()">רענון</button>
-        <button class="new-btn" onclick="openCreateModal()">+ טורניר חדש</button>
+        <a class="new-btn" style="text-decoration:none" href="club.html">טורניר חדש (בפאנל)</a>
       </div>
     </div>
 
@@ -436,138 +439,18 @@
   </div>
 </div>
 
-<!-- ══ DUPLICATE MODAL ═════════════════════════════════════ -->
-<div class="overlay h" id="dup-modal" onclick="if(event.target===this)closeModal('dup-modal')">
-  <div class="modal modal-wide">
-    <h3>שכפול: <span id="dup-src-name"></span></h3>
-    <p style="font-size:12px;color:var(--text3);margin-bottom:14px;line-height:1.5">
-      מועתקים העיצוב, ההגדרות והקטגוריות. הנרשמים, התוצאות, ההפסקות והתוקף לא מועתקים.
-    </p>
-
-    <div class="form-group">
-      <label class="form-label">שם הטורניר החדש</label>
-      <input class="modal-input" id="dup-name" oninput="refreshId('dup')" style="width:100%"/>
-    </div>
-
-    <div class="form-group">
-      <label class="form-label">מזהה (בכתובת ‎?t=…)</label>
-      <div class="id-wrap">
-        <input class="modal-input" id="dup-id"/>
-        <button class="regen-btn" onclick="regenId('dup')" title="מזהה חדש">&#8635;</button>
-      </div>
-    </div>
-
-    <div class="pw-grid">
-      <div class="form-group">
-        <label class="form-label">סיסמת אדמין</label>
-        <input class="modal-input" type="password" autocomplete="new-password" id="dup-admin-pw" style="width:100%"/>
-      </div>
-      <div class="form-group">
-        <label class="form-label">סיסמת מאסטר</label>
-        <input class="modal-input" type="password" autocomplete="new-password" id="dup-master-pw" style="width:100%"/>
-      </div>
-    </div>
-
-    <div class="pw-grid">
-      <div class="form-group">
-        <label class="form-label">תאריך האירוע</label>
-        <input class="modal-input" id="dup-date" type="date" style="width:100%"/>
-      </div>
-      <div class="form-group">
-        <label class="form-label">תוקף — לא חובה</label>
-        <input class="modal-input" id="dup-expiry" type="datetime-local" style="width:100%"/>
-      </div>
-    </div>
-
-    <label class="form-group" style="display:block;font-size:14px"><input type="checkbox" id="dup-rosters"/> העתקת הזוגות כנרשמים מאושרים</label>
-
-    <div id="dup-err" class="cr-err h"></div>
-
-    <div class="modal-btns">
-      <button class="mbtn mbtn-ok" onclick="duplicateTournament()">שכפול</button>
-      <button class="mbtn mbtn-cancel" onclick="closeModal('dup-modal')">ביטול</button>
-    </div>
-  </div>
-</div>
-
-<!-- ══ CREATE MODAL ════════════════════════════════════════ -->
-<div class="overlay h" id="create-modal" onclick="if(event.target===this)closeModal('create-modal')">
-  <div class="modal modal-wide">
-    <h3>טורניר חדש</h3>
-
-    <div class="form-group">
-      <label class="form-label">שם הטורניר</label>
-      <input class="modal-input" id="cr-name" placeholder="למשל: ליגת הקיץ 2026"
-        oninput="refreshId('cr')" style="width:100%"/>
-    </div>
-
-    <div class="form-group">
-      <label class="form-label">מזהה <span style="font-weight:400;color:var(--text3)">— מופיע בכתובת (‎?t=…)</span></label>
-      <div class="id-wrap">
-        <input class="modal-input" id="cr-id" placeholder="נוצר אוטומטית"/>
-        <button class="regen-btn" onclick="regenId('cr')" title="מזהה חדש">&#8635;</button>
-      </div>
-    </div>
-
-    <div class="pw-grid">
-      <div class="form-group">
-        <label class="form-label">סיסמת אדמין</label>
-        <input class="modal-input" type="password" autocomplete="new-password" id="cr-admin-pw" placeholder="סיסמה" style="width:100%"/>
-      </div>
-      <div class="form-group">
-        <label class="form-label">סיסמת מאסטר</label>
-        <input class="modal-input" type="password" autocomplete="new-password" id="cr-master-pw" placeholder="סיסמה" style="width:100%"/>
-      </div>
-    </div>
-
-    <div class="pw-grid">
-      <div class="form-group">
-        <label class="form-label">שפה</label>
-        <select class="modal-input" id="cr-lang" style="width:100%">
-          <option value="he">עברית</option>
-          <option value="en">English</option>
-        </select>
-      </div>
-      <div class="form-group">
-        <label class="form-label">תאריך האירוע</label>
-        <input class="modal-input" id="cr-date" type="date" style="width:100%"/>
-      </div>
-      <div class="form-group">
-        <label class="form-label">מקום</label>
-        <input class="modal-input" id="cr-venue" style="width:100%"/>
-      </div>
-      <div class="form-group">
-        <label class="form-label">מחיר</label>
-        <input class="modal-input" id="cr-price" placeholder="למשל: 100 ₪ לזוג" style="width:100%"/>
-      </div>
-    </div>
-
-    <div class="form-group">
-      <label class="form-label">תוקף <span style="font-weight:400;color:var(--text3)">— לא חובה</span></label>
-      <input class="modal-input" id="cr-expiry" type="datetime-local" style="width:100%"/>
-    </div>
-
-    <div class="form-group">
-      <label class="form-label">העתקה מ־ <span style="font-weight:400;color:var(--text3)">— מעתיק עיצוב (צבעים, לוגו, ספונסרים) והגדרות קטגוריות</span></label>
-      <select class="modal-input" id="cr-template" style="width:100%" onchange="pickTemplate(this.value)"></select>
-    </div>
-
-    <div id="cr-err" class="cr-err h"></div>
-
-    <div class="modal-btns">
-      <button class="mbtn mbtn-ok" onclick="createTournament()">יצירה</button>
-      <button class="mbtn mbtn-cancel" onclick="closeModal('create-modal')">ביטול</button>
-    </div>
-  </div>
-</div>
-
 <script type="module">
-import { db, sha256, escH as esc, doc, getDoc, setDoc, updateDoc, serverTimestamp } from './common.js';
+import { fbApp, EMU, db, sha256, escH as esc, doc, updateDoc, serverTimestamp } from './common.js';
 import { pickImage } from './uploader.js';
 import {
-  collection, getDocs, addDoc, getCountFromServer, deleteField, Timestamp
+  collection, getDocs, getCountFromServer, deleteField, Timestamp
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 
+import { initializeAuth, connectAuthEmulator, onAuthStateChanged, signInWithEmailAndPassword, signOut, indexedDBLocalPersistence, browserLocalPersistence }
+  from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
+
+const auth = initializeAuth(fbApp, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] });
+if (EMU) connectAuthEmulator(auth, 'http://localhost:9099', { disableWarnings: true });
 const BASE_URL = new URL('./', location.href).href;
 const DAY = 864e5;
 const PHASES = { registration: 'הרשמה', built: 'נבנה, לפני התחלה', tournament: 'בעיצומו' };
@@ -579,31 +462,24 @@ const $ = id => document.getElementById(id);
 const linkOf = id => BASE_URL + '?t=' + encodeURIComponent(id);
 
 // ── Auth ────────────────────────────────────────────────────
+function loginFailed() {
+  $('adm-pw-err').classList.remove('h');
+  $('adm-pw').value = '';
+  $('adm-pw').focus();
+}
 async function checkAdminPw() {
-  const val = $('adm-pw').value;
-  const [snap, hashed] = await Promise.all([
-    getDoc(doc(db, 'config', 'superAdmin')),
-    sha256(val)
-  ]);
-  const expected = snap.exists() ? snap.data().password : null;
-  if (expected && hashed === expected) {
-    $('screen-login').style.display = 'none';
-    $('screen-app').style.display   = 'block';
-    $('adm-pw').value = '';
-    loadTournaments();
-  } else {
-    $('adm-pw-err').classList.remove('h');
-    $('adm-pw').value = '';
-    $('adm-pw').focus();
-  }
-}
-
-function adminLogout() {
-  $('screen-app').style.display   = 'none';
-  $('screen-login').style.display = '';
   $('adm-pw-err').classList.add('h');
-  setTimeout(() => $('adm-pw').focus(), 80);
+  try { await signInWithEmailAndPassword(auth, $('adm-email').value.trim(), $('adm-pw').value); }
+  catch(_) { loginFailed(); }
 }
+onAuthStateChanged(auth, async u => {
+  const ok = !!u && (await u.getIdTokenResult()).claims.role === 'super';
+  $('screen-login').style.display = ok ? 'none' : '';
+  $('screen-app').style.display   = ok ? 'block' : 'none';
+  if (ok) { $('adm-pw').value = ''; loadTournaments(); }
+  else if (u) loginFailed();
+});
+const adminLogout = () => signOut(auth);
 
 // ── Data ────────────────────────────────────────────────────
 async function loadTournaments() {
@@ -667,7 +543,6 @@ function renderTable() {
       <td><div class="actions">
         <button class="refresh-btn" onclick="openEditModal('${id}')">עריכה</button>
         <button class="refresh-btn" onclick="openSponsorsModal('${id}')">ספונסרים</button>
-        <button class="refresh-btn" onclick="openDupModal('${id}')">שכפול</button>
         <button class="del-btn" onclick="setArchived('${id}', ${!archived})">${archived ? 'שחזור' : 'העברה לארכיון'}</button>
       </div></td>
     </tr>`;
@@ -679,173 +554,6 @@ function closeModal(id) { $(id).classList.add('h'); }
 function showErr(el, msg) {
   el.textContent = msg;
   el.classList.remove('h');
-}
-
-function generateId(name) {
-  const slug = (name || '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 24);
-  const suffix = Math.random().toString(36).slice(2, 6);
-  return slug ? `${slug}-${suffix}` : `tournament-${suffix}`;
-}
-
-function refreshId(p) {
-  const name = $(p + '-name').value.trim();
-  if (name) $(p + '-id').value = generateId(name);
-}
-
-function regenId(p) {
-  $(p + '-id').value = generateId($(p + '-name').value.trim());
-}
-
-// Validates the create / duplicate form (prefix p); returns null after showing the error.
-async function readNewForm(p) {
-  const name = $(p + '-name').value.trim(), tId = $(p + '-id').value.trim();
-  const adminPw = $(p + '-admin-pw').value.trim(), masterPw = $(p + '-master-pw').value.trim();
-  const errEl = $(p + '-err');
-  const fail = msg => { showErr(errEl, msg); return null; };
-  errEl.classList.add('h');
-  if (!name) return fail('נדרש שם לטורניר.');
-  if (!tId)  return fail('נדרש מזהה.');
-  if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/.test(tId))
-    return fail('המזהה יכול להכיל רק אותיות לועזיות קטנות, ספרות ומקפים (לא בהתחלה או בסוף).');
-  if (!adminPw)  return fail('נדרשת סיסמת אדמין.');
-  if (!masterPw) return fail('נדרשת סיסמת מאסטר.');
-  if (tournaments.some(t => t.id === tId)) return fail(`המזהה "${tId}" כבר תפוס — בחרו מזהה אחר.`);
-  return { name, tId, adminPassword: await sha256(adminPw), masterPassword: await sha256(masterPw), errEl };
-}
-
-// ── Create ──────────────────────────────────────────────────
-function openCreateModal() {
-  for (const f of ['name', 'id', 'admin-pw', 'master-pw', 'expiry', 'date', 'venue', 'price']) $('cr-' + f).value = '';
-  $('cr-lang').value = 'he';
-  $('cr-err').classList.add('h');
-  $('cr-template').innerHTML = '<option value="">ברירת מחדל — וולילאב (כמו 24.10)</option>' +
-    '<option value="__queen__">פורמט Queen (4 בתים, 3 עולים מכל בית)</option>' +
-    [...tournaments]
-      .sort((a, b) => (a.meta?.name || a.id).localeCompare(b.meta?.name || b.id))
-      .map(t => `<option value="${esc(t.id)}">${esc(t.meta?.name || t.id)}</option>`)
-      .join('');
-  $('create-modal').classList.remove('h');
-  setTimeout(() => $('cr-name').focus(), 80);
-}
-
-const KO_STAGES = ['pool', 'r16', 'qf', 'sf', 'third', 'final'];
-const DEF_CAT_CFG = {
-  courts: 4, numGroups: 4, advPerGroup: 2, gameDur: 25, breakDur: 0, startTime: '07:00',
-  pointsToWin: 21, sets: 1, pointsThirdSet: 15,
-  koRules: Object.fromEntries(KO_STAGES.map(k => [k, { pts: 21, change: 7, dur: 25 }]))
-};
-const COPY_META = ['sport', 'lang', 'regNote', 'paymentLink', 'paymentLinkLabel', 'paymentLink2', 'paymentLink2Label',
-  'showRegistered', 'coordinated', 'parallelCategories', 'allPoolsBeforeKO', 'breakBeforeKO', 'dinnerBreakNote',
-  'logoUrl', 'primaryColor', 'secondaryColor', 'bgColor', 'sponsorLogos', 'groupColors'];
-const defaultMeta = () => ({
-  sport: 'volleyball', lang: 'he', coordinated: true, parallelCategories: true, allPoolsBeforeKO: true,
-  showRegistered: true, primaryColor: '#652d92', secondaryColor: '#7a3fb0', logoUrl: 'assets/volleylab-logo.png',
-  bgColor: '', groupColors: [], sponsorLogos: [],
-  paymentLink: '', paymentLinkLabel: '', paymentLink2: '', paymentLink2Label: '', regNote: ''
-});
-const copyMeta = m => ({ ...defaultMeta(), logoUrl: '', sport: 'footvolley',
-  ...structuredClone(Object.fromEntries(COPY_META.filter(k => m?.[k] !== undefined).map(k => [k, m[k]]))) });
-
-function pickTemplate(id) {
-  $('cr-lang').value = tournaments.find(t => t.id === id)?.meta?.lang || 'he';
-}
-
-async function createTournament() {
-  const f = await readNewForm('cr');
-  if (!f) return;
-  const expiryVal = $('cr-expiry').value;
-  const templateId = $('cr-template').value;
-  const isQueen = templateId === '__queen__';
-  const tpl = (templateId && !isQueen) ? tournaments.find(t => t.id === templateId) : null;
-
-  const metaObj = {
-    ...(tpl ? copyMeta(tpl.meta) : defaultMeta()),
-    ...(isQueen && { sport: 'footvolley', coordinated: false, parallelCategories: false, allPoolsBeforeKO: false, logoUrl: '', primaryColor: '#EC0F8C', secondaryColor: '#F84FB0', bgColor: '#0B0B16',
-      groupColors: ['#EC0F8C','#17A6E0','#C8DA1E','#33B24A'] }),
-    name: f.name,
-    adminPassword:  f.adminPassword,
-    masterPassword: f.masterPassword,
-    lang:           $('cr-lang').value,
-    eventDate:      $('cr-date').value,
-    venue:          $('cr-venue').value.trim(),
-    price:          $('cr-price').value.trim(),
-    phase:          'registration',
-    regOpen:        true,
-  };
-  if (expiryVal) metaObj.expiresAt = Timestamp.fromDate(new Date(expiryVal));
-
-  // Queen preset: single category, snake seeding, custom KO, poster points.
-  const queenCats = [{
-    id:'queen', name:'QUEEN', color:'#EC0F8C',
-    cfg:{ courts:4, gameDur:15, breakDur:0, numGroups:4, advPerGroup:3,
-          pointsToWin:21, sets:1, pointsThirdSet:21, startTime:'17:00',
-          seeding:'snake', koFormat:'queen',
-          koRules:{ pool:{pts:15,change:5}, r16:{pts:18,change:6}, qf:{pts:18,change:6},
-                    sf:{pts:18,change:6}, third:{pts:15,change:5}, final:{pts:21,change:7} } }
-  }];
-  const defCats = [['women', 'נשים'], ['men', 'גברים']].map(([id, name]) => ({ id, name, cfg: structuredClone(DEF_CAT_CFG) }));
-
-  try {
-    await setDoc(doc(db, 'tournaments', f.tId), {
-      meta:       metaObj,
-      categories: isQueen ? queenCats : tpl ? structuredClone(tpl.categories || []) : defCats,
-      state:      {},
-      updatedAt:  serverTimestamp()
-    });
-    closeModal('create-modal');
-    await loadTournaments();
-  } catch(e) {
-    showErr(f.errEl, 'שגיאה ביצירת הטורניר: ' + e.message);
-  }
-}
-
-// ── Duplicate ───────────────────────────────────────────────
-let dupSrcId = null;
-
-function openDupModal(tId) {
-  dupSrcId = tId;
-  const t = tournaments.find(x => x.id === tId);
-  $('dup-src-name').textContent = t?.meta?.name || tId;
-  $('dup-name').value = (t?.meta?.name || tId) + ' (עותק)';
-  $('dup-admin-pw').value = $('dup-master-pw').value = '';
-  $('dup-date').value = $('dup-expiry').value = '';
-  $('dup-rosters').checked = false;
-  $('dup-err').classList.add('h');
-  regenId('dup');
-  $('dup-modal').classList.remove('h');
-}
-
-async function duplicateTournament() {
-  const f = await readNewForm('dup');
-  if (!f) return;
-  const src = tournaments.find(x => x.id === dupSrcId);
-  const meta = { ...copyMeta(src.meta), venue: src.meta?.venue || '', price: src.meta?.price || '',
-    name: f.name, adminPassword: f.adminPassword, masterPassword: f.masterPassword,
-    eventDate: $('dup-date').value, phase: 'registration', regOpen: true };
-  if ($('dup-expiry').value) meta.expiresAt = Timestamp.fromDate(new Date($('dup-expiry').value));
-  try {
-    await setDoc(doc(db, 'tournaments', f.tId), {
-      meta,
-      categories: structuredClone(src.categories || []),
-      state: {},
-      updatedAt: serverTimestamp()
-    });
-    if ($('dup-rosters').checked) {
-      const regs = collection(db, 'tournaments', f.tId, 'registrations');
-      await Promise.all((src.categories || []).flatMap(cat => (src.state?.[cat.id]?.roster || []).map(name => {
-        const [p1, ...rest] = name.split(' / ');
-        return addDoc(regs, { p1, p2: rest.join(' / '), phone: '', category: cat.id, status: 'approved', paid: false, createdAt: serverTimestamp() });
-      })));
-    }
-    closeModal('dup-modal');
-    await loadTournaments();
-  } catch(e) {
-    showErr(f.errEl, 'שגיאה בשכפול: ' + e.message);
-  }
 }
 
 // ── Archive ─────────────────────────────────────────────────
@@ -975,8 +683,7 @@ async function saveSponsors() {
 
 Object.assign(window, {
   checkAdminPw, adminLogout, loadTournaments, renderTable, closeModal,
-  openCreateModal, pickTemplate, createTournament, refreshId, regenId,
-  openDupModal, duplicateTournament, setArchived,
+  setArchived,
   openEditModal, extendExpiry, saveEdit, revertPhase,
   openSponsorsModal, closeSponsorsModal, addSponsorRow, saveSponsors
 });
