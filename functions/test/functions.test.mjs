@@ -123,6 +123,54 @@ test('inviteManager: super invites owners, owners invite branch managers of thei
   assert.equal(await code(call('inviteManager', { email: 'b3@m.co', role: 'branch', clubId: 'mentor', branchId: 'nope' })), 'functions/not-found');
 });
 
+test('fixing mistakes: a wrong manager, branch, tournament branch and club', async () => {
+  const boss = { role: 'owner', club: 'fix' };
+  await adb.doc('clubs/fix').set({ name: 'F' });
+  for (const b of ['aa', 'bb']) await adb.doc(`clubs/fix/branches/${b}`).set({ name: b.toUpperCase() });
+  await adb.doc('tournaments/fixT').set({ ...T, clubId: 'fix', branchId: 'aa', meta: { ...T.meta, venue: 'AA' } });
+  await signInAs('fix-own', boss);
+  await call('inviteManager', { email: 'typo@m.co', role: 'branch', clubId: 'fix', branchId: 'aa' });
+  const { managers: [m] } = await call('listClubManagers', { clubId: 'fix' });
+  assert.equal(m.email, 'typo@m.co');
+  assert.equal(await code(call('listClubManagers', { clubId: 'mentor' })), 'functions/permission-denied');
+
+  assert.equal(await code(call('deleteBranch', { clubId: 'fix', branchId: 'aa' })), 'functions/failed-precondition');
+  assert.equal(await code(call('moveTournament', { tId: 'sec', branchId: 'aa' })), 'functions/permission-denied');
+  await call('moveTournament', { tId: 'fixT', branchId: 'bb' });
+  const moved = (await adb.doc('tournaments/fixT').get()).data();
+  assert.deepEqual([moved.branchId, moved.meta.venue], ['bb', 'BB']);
+
+  assert.equal(await code(call('deleteBranch', { clubId: 'fix', branchId: 'aa' })), 'functions/failed-precondition');   // its manager
+  await call('removeManager', { uid: m.uid });
+  assert.equal((await aauth.getUser(m.uid)).customClaims?.role, undefined);
+  await call('deleteBranch', { clubId: 'fix', branchId: 'aa' });
+  assert.equal((await adb.doc('clubs/fix/branches/aa').get()).exists, false);
+
+  assert.equal(await code(call('deleteClub', { clubId: 'fix' })), 'functions/permission-denied');
+  await signInAs('sup', { role: 'super' });
+  assert.equal(await code(call('deleteClub', { clubId: 'fix' })), 'functions/failed-precondition');
+  await adb.doc('tournaments/fixT').delete();
+  await call('deleteClub', { clubId: 'fix' });
+  assert.equal((await adb.doc('clubs/fix/branches/bb').get()).exists, false);
+  await signOut(auth);
+});
+
+test('updateContact: a manager fixes phone and mails; the phone index follows', async () => {
+  await adb.doc('tournaments/fixC').set(T);
+  await signOut(auth);
+  const { id } = await call('registerPair', { ...pair, tId: 'fixC' });
+  const fix = { tId: 'fixC', regId: id, category: 'c1', phone: '0520000001', email: 'New@m.co', email2: '' };
+  assert.equal(await code(call('updateContact', fix)), 'functions/permission-denied');
+  await signInAs('sup', { role: 'super' });
+  await call('updateContact', fix);
+  const c = (await adb.doc(`tournaments/fixC/registrations/${id}/private/contact`).get()).data();
+  assert.deepEqual([c.phone, c.email, c.email2, !!c.key], ['0520000001', 'new@m.co', undefined, true]);
+  assert.deepEqual((await adb.doc('tournaments/fixC/private/phones').get()).data(), { '0520000001': [{ id, category: 'c1' }] });
+  await call('registerPair', { ...pair, tId: 'fixC' });   // the wrong phone is free again
+  assert.equal(await code(call('updateContact', { ...fix, phone: pair.phone })), 'functions/already-exists');
+  await signOut(auth);
+});
+
 test('login attempts are rate limited', async () => {
   await signOut(auth);
   let last;

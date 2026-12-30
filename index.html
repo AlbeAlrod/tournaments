@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin/>
 <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin/>
-<link rel="modulepreload" href="app.js?v=113"/>
+<link rel="modulepreload" href="app.js?v=114"/>
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js"/>
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js"/>
 <link rel="modulepreload" href="common.js?v=79"/>
@@ -308,6 +308,9 @@
     <div class="modal-row h" id="edit-email-row">
       <input class="modal-input" id="edit-email" type="email" dir="ltr" autocomplete="off" data-i18n-ph="admin.addEmailPh" placeholder="מייל (לא חובה)"/>
     </div>
+    <div class="modal-row h" id="edit-email2-row">
+      <input class="modal-input" id="edit-email2" type="email" dir="ltr" autocomplete="off" data-i18n-ph="reg.email2Label" data-i18n-aria="reg.email2Label" placeholder="מייל שחקן/ית 2"/>
+    </div>
     <div class="modal-row h" id="edit-cat-row">
       <select class="modal-input" id="edit-cat"></select>
     </div>
@@ -360,6 +363,6 @@
 </div>
 
 <script type="module">import { mountNav } from './nav.js?v=5'; mountNav({ active: 'tour', tour: { id: new URLSearchParams(location.search).get('t') || '' } });</script>
-<script type="module" src="app.js?v=113"></script>
+<script type="module" src="app.js?v=114"></script>
 </body>
 </html>

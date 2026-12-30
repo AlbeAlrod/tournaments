@@ -2761,6 +2761,7 @@ function closeEdit() {
   document.getElementById('edit-modal').classList.add('h');
   document.getElementById('edit-phone-row')?.classList.add('h');
   document.getElementById('edit-email-row')?.classList.add('h');
+  document.getElementById('edit-email2-row')?.classList.add('h');
   editTarget = null;
 }
 const pairTaken = (catId, name, except) => [...(state[catId]?.roster || []), ...approvedNames(catId)]
@@ -2783,7 +2784,13 @@ function openEditReg(id) {
   document.getElementById('edit-p1').value = r.p1 || '';
   document.getElementById('edit-p2').value = r.p2 || '';
   document.getElementById('edit-phone').value = r.phone || '';
-  document.getElementById('edit-phone-row').classList.remove('h');
+  // Secure: phone and mails sit in a private doc; shown only once it is loaded.
+  ['email', 'email2'].forEach(k => {
+    document.getElementById('edit-' + k).value = r[k] || '';
+    document.getElementById(`edit-${k}-row`).classList.toggle('h', !contacts[id]);
+  });
+  document.getElementById('edit-email').placeholder = t('reg.emailLabel');
+  document.getElementById('edit-phone-row').classList.toggle('h', secure && !contacts[id]);
   document.getElementById('edit-modal-title').textContent = t('admin.editReg');
   const catSel = document.getElementById('edit-cat');
   catSel.innerHTML = categories.map(c => `<option value="${escH(c.id)}"${c.id===r.category?' selected':''}>${escH(c.name)}</option>`).join('');
@@ -2798,6 +2805,8 @@ function openAddReg() {
   ['edit-p1', 'edit-p2', 'edit-phone', 'edit-email'].forEach(id => { document.getElementById(id).value = ''; });
   ['edit-phone-row', 'edit-cat-row'].forEach(id => document.getElementById(id).classList.remove('h'));
   document.getElementById('edit-email-row').classList.toggle('h', !secure);
+  document.getElementById('edit-email2-row').classList.add('h');
+  document.getElementById('edit-email').placeholder = t('admin.addEmailPh');
   document.getElementById('edit-modal-title').textContent = t('admin.addPair');
   document.getElementById('edit-cat').innerHTML = categories.map(c => `<option value="${escH(c.id)}">${escH(c.name)}</option>`).join('');
   document.getElementById('edit-modal').classList.remove('h');
@@ -2835,11 +2844,17 @@ async function saveEditReg(p1, p2) {
     || (phoneRaw && !phone ? () => t('errors.phoneInvalid') : null);
   if (err) { toast(err()); return; }
   const catId = document.getElementById('edit-cat-row').classList.contains('h') ? r.category : document.getElementById('edit-cat').value || r.category;
+  const contact = contacts[r.id] && { phone, ...Object.fromEntries(['email', 'email2'].map(k => [k, document.getElementById('edit-' + k).value.trim().toLowerCase()])) };
   const oldName = regPairName(r), name = `${p1} / ${p2}`;
   if (pairKey(p1, p2) !== pairKey(r.p1, r.p2) || catId !== r.category) {
     if (registrations.some(x => x.id !== r.id && x.status !== 'rejected' && x.category === catId && pairKey(x.p1, x.p2) === pairKey(p1, p2))) {
       toast(t('errors.dupName', { name: fsi(name) })); return;
     }
+  }
+  if (contact) {
+    try { await callFn('updateContact', { tId, regId: r.id, category: catId, ...contact }); }
+    catch(e) { toast(t(e.code === 'functions/already-exists' ? 'errors.dupServer' : e.code === 'functions/invalid-argument' ? 'errors.emailInvalid' : 'errors.statusUpdate')); return; }
+    Object.assign(contacts[r.id], contact);
   }
   if (r.status === 'approved' && (name !== oldName || catId !== r.category)) {
     const moved = catId !== r.category;
@@ -2854,7 +2869,7 @@ async function saveEditReg(p1, p2) {
   }
   try {
     await updateDoc(doc(db, 'tournaments', tId, 'registrations', r.id), secure ? { p1, p2, category: catId } : { p1, p2, phone, category: catId });
-    Object.assign(r, { p1, p2, phone, category: catId });
+    Object.assign(r, { p1, p2, category: catId }, secure ? contact : { phone });
   } catch(e) { alert(t('errors.statusUpdate')); return; }
   closeEdit(); renderRegistrations(); renderBuildPage();
 }

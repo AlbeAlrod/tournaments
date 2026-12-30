@@ -16,6 +16,7 @@ const fns = getFunctions(fbApp, 'europe-west1');
 if (EMU) connectFunctionsEmulator(fns, 'localhost', 5001);
 const inviteManager = httpsCallable(fns, 'inviteManager');
 const deleteTournamentFn = httpsCallable(fns, 'deleteTournament');
+const fnCall = (name, data) => httpsCallable(fns, name)(data);
 
 // ── Phone notifications: the panel installed on the home screen gets a push on each new registration
 // and each payment screenshot. iPhone allows it only from the home-screen app (iOS 16.4+).
@@ -287,7 +288,7 @@ async function loadSuper() {
 let pendingTimer = null;
 async function loadPending() {
   const snap = await getDocs(query(collection(db, 'tournaments'), where('approval', '==', 'pending')));
-  renderPending(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+  renderPending(snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(t => t.secure === true));
   clearTimeout(pendingTimer);
   pendingTimer = setTimeout(() => { if (!document.hidden && claims.role === 'super') loadPending().catch(() => {}); }, 60000);
 }
@@ -306,7 +307,8 @@ function renderPending(rows) {
 }
 
 // Hidden from players and closed to registration; can be brought back (החזרה).
-async function removeTournament(id, name) {
+async function removeTournament(id) {
+  const name = tRows.find(t => t.id === id).meta?.name || '';
   if (!confirm(`להסיר את "${name}"? הוא ייעלם מדף השחקנים וההרשמה אליו תיסגר. אפשר להחזיר אותו אחר כך.`)) return;
   await setApproval(id, 'archived');
 }
@@ -380,11 +382,12 @@ async function openClub(id) {
   const opts = mine.map(b => `<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('');
   $('nt-branch').innerHTML = opts;
   $('inv-branch').innerHTML = opts;
-  $('branch-list').innerHTML = branches.map(b => `<span class="chip">${esc(b.name)}</span>`).join('') || '<span class="muted">אין עדיין סניפים.</span>';
+  renderBranches();
   $('branch-add').classList.toggle('h', claims.role === 'branch');
   $('inv-role-wrap').classList.toggle('h', claims.role !== 'super');
   $('nt-note').classList.toggle('h', claims.role === 'super');
   $('sec-club').classList.remove('h');
+  loadClubManagers();
   await loadTournaments();
   if (!$('nt-cats').children.length) addCatRow();
 }
@@ -392,6 +395,7 @@ async function openClub(id) {
 async function addBranch() {
   const name = $('nb-name').value.trim();
   if (!name) return toast('כתבו שם לסניף');
+  if (branches.some(b => b.name === name)) return toast('כבר יש סניף בשם הזה');
   const id = freeId(slug(name), x => branches.some(b => b.id === x));
   try {
     await setDoc(doc(db, 'clubs', clubId, 'branches', id), { name });
@@ -400,13 +404,87 @@ async function addBranch() {
   } catch (e) { toast('הוספת הסניף נכשלה'); }
 }
 
+const isBoss = () => ['super', 'owner'].includes(claims.role);
+function renderBranches(editId) {
+  $('branch-list').innerHTML = !branches.length ? '<span class="muted">אין עדיין סניפים.</span>'
+    : !isBoss() ? branches.map(b => `<span class="chip">${esc(b.name)}</span>`).join('')
+    : branches.map(b => `<div class="line-row">${b.id === editId
+      ? `<input class="form-input" id="br-name" aria-label="שם הסניף" value="${esc(b.name)}" onkeydown="if(event.key==='Enter')renameBranch('${esc(b.id)}');if(event.key==='Escape')renderBranches()"/>
+         <div class="btns"><button class="mini ok" onclick="renameBranch('${esc(b.id)}')">שמירה</button><button class="mini" onclick="renderBranches()">ביטול</button></div>`
+      : `<span>${esc(b.name)}</span>
+         <div class="btns"><button class="mini" onclick="renderBranches('${esc(b.id)}')">עריכה</button><button class="mini danger" onclick="deleteBranch('${esc(b.id)}')">מחיקה</button></div>`}</div>`).join('');
+  if (editId) $('br-name').select();
+}
+async function renameBranch(id) {
+  const old = branches.find(b => b.id === id).name, name = $('br-name').value.trim();
+  if (!name) return toast('כתבו שם לסניף');
+  if (name === old) return renderBranches();
+  if (branches.some(b => b.id !== id && b.name === name)) return toast('כבר יש סניף בשם הזה');
+  try {
+    // Tournaments copied the branch name as their venue: fix it there too.
+    const ts = (await getDocs(query(collection(db, 'tournaments'), where('clubId', '==', clubId), where('branchId', '==', id)))).docs;
+    await updateDoc(doc(db, 'clubs', clubId, 'branches', id), { name });
+    await Promise.all(ts.filter(d => d.data().meta?.venue === old).map(d => updateDoc(d.ref, { 'meta.venue': name })));
+    toast('שם הסניף עודכן');
+  } catch (e) { toast('השמירה נכשלה'); }
+  await openClub(clubId);
+}
+const blocked = (e, what) => toast(e.message === 'has-tournaments' ? `יש טורנירים ב${what}, גם אם הוסרו. קודם מעבירים או מוחקים אותם.`
+  : e.message === 'has-managers' ? `יש מנהלים ב${what}. קודם מסירים אותם ברשימת המנהלים.` : 'המחיקה נכשלה');
+async function deleteBranch(id) {
+  if (!confirm(`למחוק את הסניף "${branches.find(b => b.id === id).name}"?`)) return;
+  try { await fnCall('deleteBranch', { clubId, branchId: id }); } catch (e) { return blocked(e, 'סניף'); }
+  toast('הסניף נמחק');
+  await openClub(clubId);
+}
+async function deleteClub() {
+  if (!confirm(`למחוק את המועדון "${club.name}" עם כל הסניפים שלו? אי אפשר לשחזר.`)) return;
+  try { await fnCall('deleteClub', { clubId }); } catch (e) { return blocked(e, 'מועדון'); }
+  toast('המועדון נמחק');
+  clubId = '';
+  await loadSuper();
+}
+
+async function loadClubManagers() {
+  const box = $('club-mgrs'), forClub = clubId;
+  box.classList.toggle('h', !isBoss());
+  if (!isBoss()) return;
+  try {
+    const { managers } = (await fnCall('listClubManagers', { clubId })).data;
+    if (forClub !== clubId) return;
+    mgrs = managers;
+    box.innerHTML = managers.length ? '<h3 class="sub">מנהלים קיימים</h3>' + managers.map(m => `<div class="line-row">
+      <div><b dir="ltr">${esc(m.email)}</b><div class="muted">${m.role === 'owner' ? 'בעל מועדון' : `מנהל סניף · ${esc(branches.find(b => b.id === m.branch)?.name || 'סניף לא מזוהה')}`}</div></div>
+      ${claims.role === 'super' || m.role === 'branch' ? `<button class="mini danger" onclick="removeManager('${esc(m.uid)}')">הסרה</button>` : ''}</div>`).join('')
+      + '<p class="muted">לשינוי תפקיד או סניף: שולחים הזמנה חדשה לאותו מייל.</p>' : '';
+  } catch (e) { box.innerHTML = '<p class="muted">לא הצלחנו לטעון את המנהלים.</p>'; }
+}
+async function removeManager(uid) {
+  const { email } = mgrs.find(m => m.uid === uid);
+  if (!confirm(`להסיר את ${email}? לא תהיה לו יותר גישה לניהול המועדון.`)) return;
+  try { await fnCall('removeManager', { uid }); toast('המנהל הוסר'); } catch (e) { toast('ההסרה נכשלה'); }
+  loadClubManagers();
+  if (claims.role === 'super') loadMgrStatus();
+}
+
+function pickBranch(tId, now) {
+  $('mv-' + tId).innerHTML = `<select class="form-input" aria-label="סניף">${branches.map(b => `<option value="${esc(b.id)}"${b.id === now ? ' selected' : ''}>${esc(b.name)}</option>`).join('')}</select>
+    <button class="mini ok" onclick="moveTournament('${esc(tId)}',this.previousElementSibling.value)">שמירה</button><button class="mini" onclick="loadTournaments()">ביטול</button>`;
+}
+async function moveTournament(tId, branchId) {
+  try { await fnCall('moveTournament', { tId, branchId }); toast('הסניף עודכן'); } catch (e) { toast('השמירה נכשלה'); }
+  await loadTournaments();
+}
+
+let tRows = [], mgrs = [];   // buttons carry ids only; names are looked up here
 async function loadTournaments() {
   const forClub = clubId;
   const filters = [where('clubId', '==', forClub), ...(claims.role === 'branch' ? [where('branchId', '==', claims.branch)] : [])];
   const rows = (await getDocs(query(collection(db, 'tournaments'), ...filters))).docs
-    .map(d => ({ id: d.id, ...d.data() }))
+    .map(d => ({ id: d.id, ...d.data() })).filter(t => t.secure === true)
     .sort((a, b) => (b.meta?.eventDate || '').localeCompare(a.meta?.eventDate || ''));
   if (forClub !== clubId) return;
+  tRows = rows;
   mark('tournaments');
   const hidden = new Set(club.hiddenCats || []);
   pastCats = [...new Set(rows.flatMap(t => (t.categories || []).map(c => c.name?.trim()).filter(Boolean)))].filter(n => !hidden.has(n));
@@ -422,9 +500,10 @@ async function loadTournaments() {
         <button class="mini" onclick="copyText('${esc(tLink(t.id))}')">העתקת קישור</button>
         ${claims.role !== 'super' ? '' : t.approval === 'archived'
           ? `<button class="mini" onclick="setApproval('${esc(t.id)}','approved')">החזרה</button>
-             <button class="mini danger" onclick="purgeTournament('${esc(t.id)}','${esc(t.meta?.name || '')}')">מחיקה לצמיתות</button>`
-          : `<button class="mini" onclick="removeTournament('${esc(t.id)}','${esc(t.meta?.name || '')}')">הסרה</button>`}
-      </div></div>`;
+             <button class="mini danger" onclick="purgeTournament('${esc(t.id)}')">מחיקה לצמיתות</button>`
+          : `<button class="mini" onclick="removeTournament('${esc(t.id)}')">הסרה</button>`}
+        ${isBoss() && branches.length > 1 ? `<button class="mini" onclick="pickBranch('${esc(t.id)}','${esc(t.branchId)}')">שינוי סניף</button>` : ''}
+      </div><div class="inline mv" id="mv-${esc(t.id)}"></div></div>`;
   // Removed tournaments stay out of the way, folded at the bottom.
   const live = rows.filter(t => t.approval !== 'archived'), gone = rows.filter(t => t.approval === 'archived');
   $('t-list').innerHTML = (live.map(card).join('') || '<p class="muted">אין עדיין טורנירים.</p>')
@@ -463,7 +542,8 @@ async function hideCat(name) {
     renderQuickCats();
   } catch (e) { toast('ההסרה נכשלה'); }
 }
-async function purgeTournament(id, name) {
+async function purgeTournament(id) {
+  const name = tRows.find(t => t.id === id).meta?.name || '';
   if (!confirm(`למחוק לצמיתות את "${name}" עם כל ההרשמות שלו? אי אפשר לשחזר.`)) return;
   try { await deleteTournamentFn({ tId: id }); toast('נמחק'); await loadTournaments(); }
   catch (e) { toast('המחיקה נכשלה'); }
@@ -520,6 +600,7 @@ async function invite() {
     $('inv-wa').href = 'https://wa.me/?text=' + encodeURIComponent(msg);
     $('inv-out').classList.remove('h');
     $('inv-email').value = '';
+    loadClubManagers();
   } catch (e) {
     showErr('inv-err', e.code === 'functions/permission-denied' ? 'אין לך הרשאה להזמין את המנהל הזה.'
       : e.code === 'functions/invalid-argument' ? 'בדקו את כתובת המייל.' : 'ההזמנה נכשלה.');
@@ -531,4 +612,4 @@ function copyText(text) {
 }
 
 Object.assign(window, { login, resetPw, logout, showTab, openClub, pickLogo, createClub, toggleEditClub, setApproval, removeTournament, purgeTournament, hideCat, pushOn, pushOff, installApp, shareApp, setAccent, saveClub,
-  addBranch, addCatRow, renderQuickCats, quickCat, createTournament, invite, copyText });
+  addBranch, renderBranches, renameBranch, deleteBranch, deleteClub, removeManager, pickBranch, moveTournament, loadTournaments, addCatRow, renderQuickCats, quickCat, createTournament, invite, copyText });

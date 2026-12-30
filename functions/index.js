@@ -107,6 +107,68 @@ export const inviteManager = onCall(async req => {
   return { link: await auth.generatePasswordResetLink(email) };
 });
 
+// Fixing mistakes: super → any club, owner → his own club.
+const clubBoss = (tk, clubId) => tk?.role === 'super' || (tk?.role === 'owner' && !!clubId && tk.club === clubId);
+const inBranch = (clubId, branchId) => db.collection('tournaments').where('clubId', '==', clubId).where('branchId', '==', branchId);
+
+export const listClubManagers = onCall(async req => {
+  const clubId = str(req.data?.clubId, 100);
+  if (!clubId || !clubBoss(req.auth?.token, clubId)) fail('permission-denied', 'not-allowed');
+  const users = await db.collection('users').where('club', '==', clubId).get();
+  return { managers: users.docs.map(d => ({ uid: d.id, email: d.data().email || '', role: d.data().role || '', branch: d.data().branch || '' })) };
+});
+
+// Takes away the club / branch role; access to single tournaments (claims.tours) stays.
+export const removeManager = onCall(async req => {
+  const tk = req.auth?.token;
+  const uid = str(req.data?.uid, 128);
+  if (!uid) fail('invalid-argument', 'uid');
+  const user = await auth.getUser(uid).catch(() => null);
+  const { role, club, tours } = user?.customClaims || {};
+  if (!['owner', 'branch'].includes(role)) fail('not-found', 'manager');
+  if (!(tk?.role === 'super' || (role === 'branch' && clubBoss(tk, club)))) fail('permission-denied', 'not-allowed');
+  await auth.setCustomUserClaims(uid, tours ? { tours } : null);
+  await auth.revokeRefreshTokens(uid);
+  const subs = await db.collection('pushSubs').where('uid', '==', uid).get();
+  await Promise.all([db.doc(`users/${uid}`).delete(), ...subs.docs.map(d => d.ref.delete())]);
+  return { ok: true };
+});
+
+// Only an empty branch: its tournaments must be moved and its managers removed first.
+export const deleteBranch = onCall(async req => {
+  const clubId = str(req.data?.clubId, 100), branchId = str(req.data?.branchId, 100);
+  if (!clubId || !branchId) fail('invalid-argument', 'input');
+  if (!clubBoss(req.auth?.token, clubId)) fail('permission-denied', 'not-allowed');
+  if (!(await inBranch(clubId, branchId).limit(1).get()).empty) fail('failed-precondition', 'has-tournaments');
+  const users = await db.collection('users').where('club', '==', clubId).get();
+  if (users.docs.some(d => d.data().branch === branchId)) fail('failed-precondition', 'has-managers');
+  await db.doc(`clubs/${clubId}/branches/${branchId}`).delete();
+  return { ok: true };
+});
+
+export const deleteClub = onCall(async req => {
+  if (req.auth?.token?.role !== 'super') fail('permission-denied', 'super-only');
+  const clubId = str(req.data?.clubId, 100) || fail('invalid-argument', 'clubId');
+  if (!(await db.collection('tournaments').where('clubId', '==', clubId).limit(1).get()).empty) fail('failed-precondition', 'has-tournaments');
+  if (!(await db.collection('users').where('club', '==', clubId).limit(1).get()).empty) fail('failed-precondition', 'has-managers');
+  await db.recursiveDelete(db.doc(`clubs/${clubId}`));
+  return { ok: true };
+});
+
+// A tournament opened under the wrong branch.
+export const moveTournament = onCall(async req => {
+  const { tId } = req.data || {}, branchId = str(req.data?.branchId, 100);
+  const t = await secureTournament(tId);
+  if (!clubBoss(req.auth?.token, t.clubId)) fail('permission-denied', 'not-allowed');
+  if (!branchId) fail('invalid-argument', 'branchId');
+  const [from, to] = await db.getAll(...[t.branchId, branchId].map(b => db.doc(`clubs/${t.clubId}/branches/${b}`)));
+  if (!to.exists) fail('not-found', 'branch');
+  // The venue starts as the branch name; one typed by hand stays.
+  await db.doc(`tournaments/${tId}`).update({ branchId,
+    ...((!t.meta?.venue || t.meta.venue === from.data()?.name) && { 'meta.venue': to.data().name }) });
+  return { ok: true };
+});
+
 // Managers of ONE tournament, by email: claims.tours = { [tId]: 'master' | 'admin' }.
 // The list lives in tournaments/{tId}/private/staff (server only, read through listTournamentManagers).
 const TROLES = ['master', 'admin'];
@@ -227,6 +289,31 @@ export const addPairByManager = onCall(async req => {
     if (phone) tx.set(idxRef, { [phone]: [...mine, { id: regRef.id, category }] }, { merge: true });
   });
   return { id: regRef.id };
+});
+
+// A manager fixes a pair's phone / mails (kept where clients cannot write). The phone index follows, category included.
+export const updateContact = onCall(async req => {
+  const { tId, category } = req.data || {}, regId = str(req.data?.regId, 100);
+  const phoneRaw = str(req.data?.phone, 30), phone = phoneRaw ? normPhone(phoneRaw) : '';
+  const [email, email2] = ['email', 'email2'].map(k => str(req.data?.[k], 200).toLowerCase());
+  if (!regId || (phoneRaw && !phone) || [email, email2].some(e => e && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))) fail('invalid-argument', 'input');
+  const t = await secureTournament(tId);
+  if (!canManage(req.auth?.token, t, tId)) fail('permission-denied', 'not-manager');
+  if (!(t.categories || []).some(c => c.id === category)) fail('invalid-argument', 'category');
+  const tRef = db.doc(`tournaments/${tId}`), idxRef = tRef.collection('private').doc('phones');
+  const regRef = tRef.collection('registrations').doc(regId), cRef = regRef.collection('private').doc('contact');
+  await db.runTransaction(async tx => {
+    const [reg, contact, index] = await tx.getAll(regRef, cRef, idxRef);
+    if (!reg.exists) fail('not-found', 'registration');
+    const idx = index.data() || {}, old = contact.data()?.phone;
+    const mine = (idx[phone] || []).filter(r => r.id !== regId);
+    if (phone && mine.some(r => r.category === category)) fail('already-exists', 'duplicate');
+    const left = (idx[old] || []).filter(r => r.id !== regId);
+    tx.set(cRef, Object.fromEntries(Object.entries({ phone, email, email2 }).map(([k, v]) => [k, v || FieldValue.delete()])), { merge: true });
+    tx.set(idxRef, { ...(old && { [old]: left.length ? left : FieldValue.delete() }),
+      ...(phone && { [phone]: [...mine, { id: regId, category }] }) }, { merge: true });
+  });
+  return { ok: true };
 });
 
 // "My games": the approved registrations of a tournament that this email registered (ids only; names and games are public).

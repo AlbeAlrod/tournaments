@@ -95,7 +95,7 @@ Object.assign(window, {
       getDocs(query(collection(db, 'tournaments'), where('clubId', '==', clubId), where('approval', '==', 'approved'))),
     ]);
     branches = bs.docs.map(d => ({ id: d.id, ...d.data() }));
-    all = ts.docs.map(d => ({ id: d.id, ...d.data() }))
+    all = ts.docs.map(d => ({ id: d.id, ...d.data() })).filter(t => t.secure === true)
       .sort((x, y) => (x.meta?.eventDate || '9').localeCompare(y.meta?.eventDate || '9'));
     render();
   } catch (e) {
