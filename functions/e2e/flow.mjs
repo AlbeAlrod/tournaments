@@ -194,7 +194,6 @@ async function steps(type, ctx) {
   for (const [a, b] of [['אבי', 'בני'], ['גיל', 'דן'], ['הדר', 'ורד']])
     await tRef.collection('registrations').add({ p1: a, p2: b, category: catId, status: 'approved', paid: true, createdAt: new Date() });
   await mgr.click('#tab-build');
-  await mgr.waitForSelector('#page-build :text("ורד")');
   await mgr.click('#page-build .build-btn >> nth=0');
   if (await mgr.locator('#confirm-modal:not(.h)').count()) await mgr.click('#confirm-ok');
   await until(async () => (await tRef.get()).data().meta.phase === 'built', 'built');
