@@ -133,6 +133,8 @@ test('invites never hand out a password link, or change the role, of an existing
   await signInAs('own', { role: 'owner', club: 'mentor' });
   assert.equal((await call('inviteTournamentManager', { tId: 'sec', email: 'boss@m.co', trole: 'admin' })).link, '');
   assert.equal((await claims('boss')).role, 'super');
+  await call('removeTournamentManager', { tId: 'sec', email: 'boss@m.co' });
+  assert.deepEqual(await claims('boss'), { role: 'super', tours: {} });
   for (const email of ['boss@m.co', 'far@m.co'])
     assert.equal(await code(call('inviteManager', { email, role: 'branch', clubId: 'mentor', branchId: 'yafo' })), 'functions/permission-denied');
   assert.deepEqual(await claims('far'), { role: 'owner', club: 'other' });
